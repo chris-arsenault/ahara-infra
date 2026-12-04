@@ -1,0 +1,70 @@
+name: Databricks hub
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/databricks.yml
+      - infrastructure/terraform/databricks-account/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: databricks-hub
+
+jobs:
+  account:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.OIDC_ROLE }}
+          aws-region: us-east-1
+
+      - name: Read Databricks bootstrap identifiers
+        id: bootstrap
+        env:
+          STATE_BUCKET: ${{ secrets.STATE_BUCKET }}
+        run: |
+          set -euo pipefail
+          state=$(aws s3 cp "s3://${STATE_BUCKET}/ahara/databricks-bootstrap.tfstate" - --only-show-errors)
+          jq -er '
+            .outputs.aws_role_arn.value as $role |
+            .outputs.databricks_client_id.value as $client |
+            [.resources[] | select(.type == "databricks_service_principal_federation_policy") |
+             .instances[].attributes.name | split("/")[1]] | first as $account |
+            select($role and $client and $account) |
+            "role=\($role)\nclient=\($client)\naccount=\($account)"
+          ' <<< "$state" >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ steps.bootstrap.outputs.role }}
+          aws-region: us-east-1
+
+      - name: Verify federated account access
+        env:
+          DATABRICKS_ACCOUNT_ID: ${{ steps.bootstrap.outputs.account }}
+          DATABRICKS_CLIENT_ID: ${{ steps.bootstrap.outputs.client }}
+        run: |
+          set -euo pipefail
+          host=https://accounts.cloud.databricks.com
+          jwt=$(aws sts get-web-identity-token --audience databricks --signing-algorithm RS256 \
+            --duration-seconds 300 --query WebIdentityToken --output text)
+          echo "::add-mask::$jwt"
+          access_token=$(printf '%s' "$jwt" | curl --silent --show-error --fail-with-body \
+            --data-urlencode "client_id=$DATABRICKS_CLIENT_ID" \
+            --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:token-exchange' \
+            --data-urlencode 'subject_token_type=urn:ietf:params:oauth:token-type:jwt' \
+            --data-urlencode 'subject_token@-' --data-urlencode 'scope=all-apis' \
+            "$host/oidc/accounts/$DATABRICKS_ACCOUNT_ID/v1/token" | jq -er '.access_token')
+          echo "::add-mask::$access_token"
+          api="$host/api/2.0/accounts/$DATABRICKS_ACCOUNT_ID"
+          curl --silent --show-error --fail-with-body -H "Authorization: Bearer $access_token" \
+            "$api/metastores" | jq '.metastores // [] | map({name, region, metastore_id})'
+          curl --silent --show-error --fail-with-body -H "Authorization: Bearer $access_token" \
+            "$api/workspaces" | jq 'map({workspace_name, aws_region, workspace_id, workspace_status, compute_mode})'
