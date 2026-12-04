@@ -24,6 +24,10 @@ variable "databricks_account_id" {
   type = string
 }
 
+variable "databricks_client_id" {
+  type = string
+}
+
 locals {
   region             = "us-west-2"
   aws_account        = "559098897826"
@@ -31,6 +35,8 @@ locals {
   project_bucket_arn = "arn:aws:s3:::ahara-${local.project}-${local.aws_account}"
   project_state      = "ahara/${local.project}-lakehouse.tfstate"
   state_bucket_arn   = "arn:aws:s3:::tfstate-${local.aws_account}"
+  workspace_id       = 7474654086293274
+  workspace_url      = "https://dbc-26ad6f82-50f2.cloud.databricks.com"
 }
 
 provider "aws" {
@@ -45,7 +51,7 @@ provider "databricks" {
 
 provider "databricks" {
   alias = "workspace"
-  host  = databricks_mws_workspaces.sutra.workspace_url
+  host  = local.workspace_url
 }
 
 import {
@@ -63,20 +69,8 @@ resource "databricks_metastore" "regional" {
   }
 }
 
-import {
-  to = databricks_mws_workspaces.sutra
-  id = "${var.databricks_account_id}/7474654086293274"
-}
-
-resource "databricks_mws_workspaces" "sutra" {
-  account_id     = var.databricks_account_id
-  workspace_name = "workspace"
-  aws_region     = local.region
-  compute_mode   = "SERVERLESS"
-
-  lifecycle {
-    prevent_destroy = true
-  }
+data "databricks_service_principal" "hub" {
+  application_id = var.databricks_client_id
 }
 
 data "aws_iam_openid_connect_provider" "github" {
@@ -164,8 +158,14 @@ resource "databricks_service_principal_federation_policy" "sutra" {
 }
 
 resource "databricks_mws_permission_assignment" "sutra" {
-  workspace_id = databricks_mws_workspaces.sutra.workspace_id
+  workspace_id = local.workspace_id
   principal_id = databricks_service_principal.sutra.id
+  permissions  = ["ADMIN"]
+}
+
+resource "databricks_mws_permission_assignment" "hub" {
+  workspace_id = local.workspace_id
+  principal_id = data.databricks_service_principal.hub.id
   permissions  = ["ADMIN"]
 }
 
@@ -174,11 +174,13 @@ resource "databricks_grant" "sutra" {
   metastore  = databricks_metastore.regional.id
   principal  = databricks_service_principal.sutra.application_id
   privileges = ["CREATE_CATALOG", "CREATE_EXTERNAL_LOCATION", "CREATE_STORAGE_CREDENTIAL"]
+
+  depends_on = [databricks_mws_permission_assignment.hub, databricks_mws_permission_assignment.sutra]
 }
 
 output "sutra" {
   value = {
-    workspace_url = databricks_mws_workspaces.sutra.workspace_url
+    workspace_url = local.workspace_url
     aws_role_arn  = aws_iam_role.sutra.arn
     client_id     = databricks_service_principal.sutra.application_id
   }

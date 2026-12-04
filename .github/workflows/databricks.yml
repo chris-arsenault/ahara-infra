@@ -93,5 +93,6 @@ jobs:
           DATABRICKS_AUTH_TYPE: env-oidc
           DATABRICKS_CLIENT_ID: ${{ steps.bootstrap.outputs.client }}
           TF_VAR_databricks_account_id: ${{ steps.bootstrap.outputs.account }}
+          TF_VAR_databricks_client_id: ${{ steps.bootstrap.outputs.client }}
         working-directory: infrastructure/terraform/databricks-account
         run: terraform apply -input=false -auto-approve
