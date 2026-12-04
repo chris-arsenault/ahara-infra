@@ -1,0 +1,185 @@
+terraform {
+  required_version = ">= 1.14"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.44"
+    }
+    databricks = {
+      source  = "databricks/databricks"
+      version = "~> 1.146.0"
+    }
+  }
+
+  backend "s3" {
+    region       = "us-east-1"
+    key          = "ahara/databricks-account.tfstate"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
+
+variable "databricks_account_id" {
+  type = string
+}
+
+locals {
+  region             = "us-west-2"
+  aws_account        = "559098897826"
+  project            = "sutra-orbis-mana"
+  project_bucket_arn = "arn:aws:s3:::ahara-${local.project}-${local.aws_account}"
+  project_state      = "ahara/${local.project}-lakehouse.tfstate"
+  state_bucket_arn   = "arn:aws:s3:::tfstate-${local.aws_account}"
+}
+
+provider "aws" {
+  region              = local.region
+  allowed_account_ids = [local.aws_account]
+}
+
+provider "databricks" {
+  host       = "https://accounts.cloud.databricks.com"
+  account_id = var.databricks_account_id
+}
+
+provider "databricks" {
+  alias = "workspace"
+  host  = databricks_mws_workspaces.sutra.workspace_url
+}
+
+import {
+  to = databricks_metastore.regional
+  id = "8bf88de0-b462-4e5b-8622-8e12c25d7cd2"
+}
+
+resource "databricks_metastore" "regional" {
+  name                    = "metastore_aws_us_west_2"
+  region                  = local.region
+  external_access_enabled = true
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+import {
+  to = databricks_mws_workspaces.sutra
+  id = "${var.databricks_account_id}/7474654086293274"
+}
+
+resource "databricks_mws_workspaces" "sutra" {
+  account_id     = var.databricks_account_id
+  workspace_name = "workspace"
+  aws_region     = local.region
+  compute_mode   = "SERVERLESS"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+data "aws_iam_openid_connect_provider" "github" {
+  url = "https://token.actions.githubusercontent.com"
+}
+
+resource "aws_iam_role" "sutra" {
+  name = "ahara-${local.project}-databricks"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Principal = { Federated = data.aws_iam_openid_connect_provider.github.arn }
+      Condition = {
+        StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com" }
+        StringLike = {
+          "token.actions.githubusercontent.com:sub" = [
+            "repo:chris-arsenault/${local.project}:ref:refs/heads/main",
+            "repo:chris-arsenault@*/${local.project}@*:ref:refs/heads/main",
+          ]
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "sutra" {
+  name = "sutra-lakehouse"
+  role = aws_iam_role.sutra.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "sts:GetWebIdentityToken"
+        Resource = "*"
+        Condition = {
+          "ForAllValues:StringEquals" = { "sts:IdentityTokenAudience" = "databricks" }
+        }
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:GetBucketLocation", "s3:GetBucketVersioning", "s3:ListBucket"]
+        Resource = local.state_bucket_arn
+      },
+      {
+        Effect = "Allow"
+        Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+        Resource = [
+          "${local.state_bucket_arn}/${local.project_state}",
+          "${local.state_bucket_arn}/${local.project_state}.tflock",
+          "${local.project_bucket_arn}/*",
+        ]
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:CreateBucket", "s3:DeleteBucket", "s3:Get*", "s3:ListBucket", "s3:PutBucketPublicAccessBlock", "s3:PutBucketTagging", "s3:PutEncryptionConfiguration"]
+        Resource = local.project_bucket_arn
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "iam:CreateRole", "iam:DeleteRole", "iam:GetRole", "iam:GetRolePolicy", "iam:ListAttachedRolePolicies", "iam:ListInstanceProfilesForRole",
+          "iam:ListRolePolicies", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:UpdateAssumeRolePolicy", "iam:TagRole", "iam:UntagRole",
+        ]
+        Resource = "arn:aws:iam::${local.aws_account}:role/ahara-${local.project}-unity-catalog"
+      },
+    ]
+  })
+}
+
+resource "databricks_service_principal" "sutra" {
+  display_name = "Sutra Orbis Mana"
+}
+
+resource "databricks_service_principal_federation_policy" "sutra" {
+  service_principal_id = databricks_service_principal.sutra.id
+  oidc_policy = {
+    issuer    = "https://a16ae23b-9f76-44c5-b1d2-b2fa9a1d7133.tokens.sts.global.api.aws"
+    audiences = ["databricks"]
+    subject   = aws_iam_role.sutra.arn
+  }
+}
+
+resource "databricks_mws_permission_assignment" "sutra" {
+  workspace_id = databricks_mws_workspaces.sutra.workspace_id
+  principal_id = databricks_service_principal.sutra.id
+  permissions  = ["ADMIN"]
+}
+
+resource "databricks_grant" "sutra" {
+  provider   = databricks.workspace
+  metastore  = databricks_metastore.regional.id
+  principal  = databricks_service_principal.sutra.application_id
+  privileges = ["CREATE_CATALOG", "CREATE_EXTERNAL_LOCATION", "CREATE_STORAGE_CREDENTIAL"]
+}
+
+output "sutra" {
+  value = {
+    workspace_url = databricks_mws_workspaces.sutra.workspace_url
+    aws_role_arn  = aws_iam_role.sutra.arn
+    client_id     = databricks_service_principal.sutra.application_id
+  }
+}

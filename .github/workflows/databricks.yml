@@ -20,6 +20,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: '1.14.0'
+          terraform_wrapper: false
+
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.OIDC_ROLE }}
@@ -41,6 +47,12 @@ jobs:
             "role=\($role)\nclient=\($client)\naccount=\($account)"
           ' <<< "$state" >> "$GITHUB_OUTPUT"
 
+      - name: Initialize account Terraform
+        env:
+          STATE_BUCKET: ${{ secrets.STATE_BUCKET }}
+        working-directory: infrastructure/terraform/databricks-account
+        run: terraform init -input=false -backend-config="bucket=$STATE_BUCKET"
+
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ steps.bootstrap.outputs.role }}
@@ -56,6 +68,7 @@ jobs:
           jwt=$(aws sts get-web-identity-token --audience databricks --signing-algorithm RS256 \
             --duration-seconds 300 --query WebIdentityToken --output text)
           echo "::add-mask::$jwt"
+          printf 'DATABRICKS_OIDC_TOKEN=%s\n' "$jwt" >> "$GITHUB_ENV"
           access_token=$(printf '%s' "$jwt" | curl --silent --show-error --fail-with-body \
             --data-urlencode "client_id=$DATABRICKS_CLIENT_ID" \
             --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:token-exchange' \
@@ -68,3 +81,17 @@ jobs:
             "$api/metastores" | jq '.metastores // [] | map({name, region, metastore_id})'
           curl --silent --show-error --fail-with-body -H "Authorization: Bearer $access_token" \
             "$api/workspaces" | jq 'map({workspace_name, aws_region, workspace_id, workspace_status, compute_mode})'
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.OIDC_ROLE }}
+          aws-region: us-east-1
+          unset-current-credentials: true
+
+      - name: Apply Databricks account resources
+        env:
+          DATABRICKS_AUTH_TYPE: env-oidc
+          DATABRICKS_CLIENT_ID: ${{ steps.bootstrap.outputs.client }}
+          TF_VAR_databricks_account_id: ${{ steps.bootstrap.outputs.account }}
+        working-directory: infrastructure/terraform/databricks-account
+        run: terraform apply -input=false -auto-approve
