@@ -252,20 +252,10 @@ resource "databricks_service_principal_secret" "sutra_operator" {
 }
 
 # Account-level roles (billing, Marketplace and tag-policy admins). The rule set is authoritative:
-# every grant on it must be listed here.
-import {
-  to = databricks_access_control_rule_set.account
-  id = "accounts/${var.databricks_account_id}/ruleSets/default"
-}
-
+# every grant on it must be listed here, and none is granted. The billable usage download needs
+# account admin; billing admin was refused it.
 resource "databricks_access_control_rule_set" "account" {
   name = "accounts/${var.databricks_account_id}/ruleSets/default"
-
-  # The Sutra operator downloads the account's billable usage to total what Sutra costs.
-  grant_rules {
-    principals = [databricks_service_principal.sutra_runtime["operator"].acl_principal_id]
-    role       = "roles/billing.admin"
-  }
 }
 
 # The operator reads billed usage and list prices to measure what each Sutra job run cost.
