@@ -75,22 +75,15 @@ data "databricks_service_principal" "hub" {
 }
 
 # Metastore admins. The hub needs the role to grant on system schemas such as system.billing.
-# The workspace setup's service principal owned the metastore before this group and stays an admin.
+# Before this group, the workspace's own setup service principal (a6dc0175-..., workspace-local,
+# so it cannot join an account group) owned the metastore outside Terraform.
 resource "databricks_group" "metastore_admins" {
   display_name = "Ahara metastore admins"
 }
 
-data "databricks_service_principal" "workspace_setup" {
-  application_id = "a6dc0175-7731-430c-a02c-eef87c9a07ad"
-}
-
-resource "databricks_group_member" "metastore_admins" {
-  for_each = {
-    hub             = data.databricks_service_principal.hub.id
-    workspace_setup = data.databricks_service_principal.workspace_setup.id
-  }
+resource "databricks_group_member" "metastore_admins_hub" {
   group_id  = databricks_group.metastore_admins.id
-  member_id = each.value
+  member_id = data.databricks_service_principal.hub.id
 }
 
 data "aws_iam_openid_connect_provider" "github" {
@@ -255,7 +248,7 @@ resource "databricks_grant" "sutra_operator_billing" {
   principal  = databricks_service_principal.sutra_runtime["operator"].application_id
   privileges = ["USE_SCHEMA", "SELECT", "EXTERNAL_USE_SCHEMA"]
 
-  depends_on = [databricks_metastore.regional, databricks_group_member.metastore_admins, databricks_mws_permission_assignment.sutra_runtime]
+  depends_on = [databricks_metastore.regional, databricks_group_member.metastore_admins_hub, databricks_mws_permission_assignment.sutra_runtime]
 }
 
 provider "aws" {
