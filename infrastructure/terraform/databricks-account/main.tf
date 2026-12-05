@@ -251,11 +251,29 @@ resource "databricks_service_principal_secret" "sutra_operator" {
   service_principal_id = databricks_service_principal.sutra_runtime["operator"].id
 }
 
-# Account-level roles (billing, Marketplace and tag-policy admins). The rule set is authoritative:
-# every grant on it must be listed here, and none is granted. The billable usage download needs
-# account admin; billing admin was refused it.
-resource "databricks_access_control_rule_set" "account" {
-  name = "accounts/${var.databricks_account_id}/ruleSets/default"
+# Emails the account owner when the Sutra workspace's list-price spending passes $50 in a month.
+# Databricks has no hard spending stop for compute; this only alerts.
+resource "databricks_budget" "sutra" {
+  display_name = "Sutra Orbis Mana"
+
+  alert_configurations {
+    time_period        = "MONTH"
+    trigger_type       = "CUMULATIVE_SPENDING_EXCEEDED"
+    quantity_type      = "LIST_PRICE_DOLLARS_USD"
+    quantity_threshold = "50"
+
+    action_configurations {
+      action_type = "EMAIL_NOTIFICATION"
+      target      = data.databricks_user.owner.user_name
+    }
+  }
+
+  filter {
+    workspace_id {
+      operator = "IN"
+      values   = [local.workspace_id]
+    }
+  }
 }
 
 # The operator reads billed usage and list prices to measure what each Sutra job run cost.
