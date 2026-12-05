@@ -228,6 +228,17 @@ resource "databricks_service_principal_secret" "sutra_operator" {
   service_principal_id = databricks_service_principal.sutra_runtime["operator"].id
 }
 
+# The operator reads billed usage and list prices to measure what each Sutra job run cost.
+# Grants on system schemas need the metastore admin, which is this hub.
+resource "databricks_grant" "sutra_operator_billing" {
+  provider   = databricks.workspace
+  schema     = "system.billing"
+  principal  = databricks_service_principal.sutra_runtime["operator"].application_id
+  privileges = ["USE_SCHEMA", "SELECT", "EXTERNAL_USE_SCHEMA"]
+
+  depends_on = [databricks_mws_permission_assignment.hub, databricks_mws_permission_assignment.sutra_runtime]
+}
+
 provider "aws" {
   alias  = "ahara"
   region = "us-east-1"
