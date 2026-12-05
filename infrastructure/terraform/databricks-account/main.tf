@@ -178,10 +178,72 @@ resource "databricks_grant" "sutra" {
   depends_on = [databricks_mws_permission_assignment.hub, databricks_mws_permission_assignment.sutra]
 }
 
+# Runtime identities of the Sutra Orbis Mana application. The project Terraform grants their data access.
+locals {
+  sutra_principals = {
+    jobs       = "Sutra Orbis Mana jobs"
+    evaluation = "Sutra Orbis Mana evaluation"
+    reader     = "Sutra Orbis Mana reader"
+    operator   = "Sutra Orbis Mana operator"
+  }
+  # The reader Lambda role created by the project's alb-api module (prefix "sutra").
+  sutra_reader_role_arn = "arn:aws:iam::${local.aws_account}:role/sutra-lambda"
+}
+
+resource "databricks_service_principal" "sutra_runtime" {
+  for_each     = local.sutra_principals
+  display_name = each.value
+}
+
+resource "databricks_mws_permission_assignment" "sutra_runtime" {
+  for_each     = local.sutra_principals
+  workspace_id = local.workspace_id
+  principal_id = databricks_service_principal.sutra_runtime[each.key].id
+  permissions  = ["USER"]
+}
+
+# The reader Lambda signs in with its AWS role through outbound identity federation; no secret.
+resource "databricks_service_principal_federation_policy" "sutra_reader" {
+  service_principal_id = databricks_service_principal.sutra_runtime["reader"].id
+  oidc_policy = {
+    issuer    = "https://a16ae23b-9f76-44c5-b1d2-b2fa9a1d7133.tokens.sts.global.api.aws"
+    audiences = ["databricks"]
+    subject   = local.sutra_reader_role_arn
+  }
+}
+
+# The operator runs jobs and reads data from the researcher's terminal with an OAuth M2M secret.
+resource "databricks_service_principal_secret" "sutra_operator" {
+  service_principal_id = databricks_service_principal.sutra_runtime["operator"].id
+}
+
+provider "aws" {
+  alias  = "ahara"
+  region = "us-east-1"
+}
+
+resource "aws_ssm_parameter" "sutra_operator_client_id" {
+  provider = aws.ahara
+  name     = "/ahara/sutra-orbis-mana/databricks/operator/client-id"
+  type     = "String"
+  value    = databricks_service_principal.sutra_runtime["operator"].application_id
+}
+
+resource "aws_ssm_parameter" "sutra_operator_client_secret" {
+  provider         = aws.ahara
+  name             = "/ahara/sutra-orbis-mana/databricks/operator/client-secret"
+  type             = "SecureString"
+  value_wo         = databricks_service_principal_secret.sutra_operator.secret
+  value_wo_version = 1
+}
+
 output "sutra" {
   value = {
     workspace_url = local.workspace_url
     aws_role_arn  = aws_iam_role.sutra.arn
     client_id     = databricks_service_principal.sutra.application_id
+    runtime_client_ids = {
+      for key, principal in databricks_service_principal.sutra_runtime : key => principal.application_id
+    }
   }
 }
