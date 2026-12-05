@@ -2,7 +2,7 @@
 # Auth0: the shared Ahara tenant
 #
 # One tenant serves Ahara's products that sign people in through Auth0. This
-# stack owns what is shared: the tenant settings, its Ahara branding and the
+# stack owns what is shared: the tenant settings, its email and the
 # sign-in domain auth.ahara.io. auth0-accounts.tf owns the shared user connection
 # and verification rule. Products own their applications, API grants and client associations.
 #
@@ -145,15 +145,6 @@ resource "auth0_email_template" "code" {
   url_lifetime_in_seconds = 900
 
   depends_on = [auth0_email_provider.ses]
-}
-
-resource "auth0_branding" "ahara" {
-  logo_url = "https://${var.domain_name}/favicon.svg"
-
-  colors {
-    primary         = "#818cf8"
-    page_background = "#0a0a0f"
-  }
 }
 
 resource "auth0_custom_domain" "ahara" {
