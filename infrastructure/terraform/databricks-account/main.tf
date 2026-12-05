@@ -253,10 +253,11 @@ resource "databricks_service_principal_secret" "sutra_operator" {
 
 # The operator reads billed usage and list prices to measure what each Sutra job run cost.
 resource "databricks_grant" "sutra_operator_billing" {
-  provider   = databricks.workspace
-  schema     = "system.billing"
-  principal  = databricks_service_principal.sutra_runtime["operator"].application_id
-  privileges = ["USE_SCHEMA", "SELECT", "EXTERNAL_USE_SCHEMA"]
+  provider  = databricks.workspace
+  schema    = "system.billing"
+  principal = databricks_service_principal.sutra_runtime["operator"].application_id
+  # System schemas are shared through Delta Sharing; they cannot be read outside Databricks.
+  privileges = ["USE_SCHEMA", "SELECT"]
 
   depends_on = [databricks_metastore.regional, databricks_group_member.metastore_admins_hub, databricks_mws_permission_assignment.sutra_runtime]
 }
