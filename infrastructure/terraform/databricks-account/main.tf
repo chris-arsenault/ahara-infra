@@ -213,25 +213,6 @@ resource "databricks_access_control_rule_set" "sutra_run_as" {
   }
 }
 
-# Serverless usage of the project's jobs carries this tag in billing.
-resource "databricks_budget_policy" "sutra" {
-  policy_name           = "sutra-orbis-mana"
-  binding_workspace_ids = [local.workspace_id]
-  custom_tags           = [{ key = "project", value = "sutra-orbis-mana" }]
-}
-
-resource "databricks_access_control_rule_set" "sutra_budget_policy" {
-  name = "accounts/${var.databricks_account_id}/budgetPolicies/${databricks_budget_policy.sutra.policy_id}/ruleSets/default"
-
-  grant_rules {
-    principals = concat(
-      ["servicePrincipals/${databricks_service_principal.sutra.application_id}"],
-      [for key in ["jobs", "evaluation", "operator"] : "servicePrincipals/${databricks_service_principal.sutra_runtime[key].application_id}"],
-    )
-    role = "roles/budgetPolicy.user"
-  }
-}
-
 # The reader Lambda signs in with its AWS role through outbound identity federation; no secret.
 resource "databricks_service_principal_federation_policy" "sutra_reader" {
   service_principal_id = databricks_service_principal.sutra_runtime["reader"].id
@@ -274,7 +255,5 @@ output "sutra" {
     client_id     = databricks_service_principal.sutra.application_id
     runtime_client_ids = {
       for key, principal in databricks_service_principal.sutra_runtime : key => principal.application_id
-    }
-    budget_policy_id = databricks_budget_policy.sutra.policy_id
-  }
+  } }
 }
