@@ -86,6 +86,16 @@ resource "databricks_group_member" "metastore_admins_hub" {
   member_id = data.databricks_service_principal.hub.id
 }
 
+# The account owner's own login.
+data "databricks_user" "owner" {
+  user_id = "75522810898147"
+}
+
+resource "databricks_group_member" "metastore_admins_owner" {
+  group_id  = databricks_group.metastore_admins.id
+  member_id = data.databricks_user.owner.id
+}
+
 data "aws_iam_openid_connect_provider" "github" {
   url = "https://token.actions.githubusercontent.com"
 }
