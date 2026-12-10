@@ -51,6 +51,22 @@ const OPS_DB: &str = "ahara_ops";
 #[derive(Deserialize)]
 struct ProjectConfig {
     db_name: String,
+    #[serde(default)]
+    extensions: Vec<String>,
+}
+
+const ALLOWED_EXTENSIONS: &[&str] = &["postgis", "pg_trgm", "uuid-ossp", "citext"];
+
+async fn ensure_extensions(db: &Client, extensions: &[String]) -> Result<(), Error> {
+    for ext in extensions {
+        if !ALLOWED_EXTENSIONS.contains(&ext.as_str()) {
+            return Err(format!("Unsupported database extension \"{ext}\"").into());
+        }
+        info!(extension = ext, "Ensuring database extension");
+        db.batch_execute(&format!("CREATE EXTENSION IF NOT EXISTS \"{ext}\""))
+            .await?;
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -428,8 +444,10 @@ async fn grant_schema_access(
     db_name: &str,
     role_name: &str,
     reader_name: &str,
+    extensions: &[String],
 ) -> Result<(), Error> {
     let db = connect_to(db_name).await?;
+    ensure_extensions(&db, extensions).await?;
     db.batch_execute(&format!(
         "GRANT ALL ON SCHEMA public TO \"{role_name}\";
          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO \"{role_name}\";
@@ -523,13 +541,18 @@ async fn repair_app_credentials_if_stale(
 /// Self-healing: if a role already exists but its SSM credentials are missing
 /// or stale, rotate the role's password with `ALTER ROLE` and republish all SSM
 /// params.
-async fn ensure_database(project: &str, db_name: &str, ssm: &SsmClient) -> Result<(), Error> {
+async fn ensure_database(
+    project: &str,
+    config: &ProjectConfig,
+    ssm: &SsmClient,
+) -> Result<(), Error> {
+    let db_name = config.db_name.as_str();
     let pg = connect_to("postgres").await?;
     create_database_if_missing(&pg, db_name).await?;
     let role_name = ensure_app_role(&pg, ssm, project, db_name).await?;
     let reader_name = ensure_reader_role(&pg, ssm, project).await?;
     grant_database_access(&pg, db_name, &role_name, &reader_name).await?;
-    grant_schema_access(db_name, &role_name, &reader_name).await?;
+    grant_schema_access(db_name, &role_name, &reader_name, &config.extensions).await?;
     repair_app_credentials_if_stale(&pg, ssm, project, db_name, &role_name).await
 }
 
@@ -660,7 +683,7 @@ async fn migrate(
     project: &str,
     config: &ProjectConfig,
 ) -> Result<Response, Error> {
-    ensure_database(project, &config.db_name, ssm).await?;
+    ensure_database(project, config, ssm).await?;
     let ops = get_ops_client().await?;
     let db = connect_as_app(project, &config.db_name, ssm).await?;
     let bucket = bucket();
@@ -1008,7 +1031,7 @@ async fn noop(
     target: &str,
     comment: &str,
 ) -> Result<Response, Error> {
-    ensure_database(project, &config.db_name, ssm).await?;
+    ensure_database(project, config, ssm).await?;
     let ops = get_ops_client().await?;
     let db = connect_as_app(project, &config.db_name, ssm).await?;
     let bucket = bucket();
@@ -1074,7 +1097,7 @@ async fn restore(
     target: &str,
     comment: &str,
 ) -> Result<Response, Error> {
-    ensure_database(project, &config.db_name, ssm).await?;
+    ensure_database(project, config, ssm).await?;
     let ops = get_ops_client().await?;
     let bucket = bucket();
 
@@ -1092,6 +1115,7 @@ async fn restore(
         drop(pg);
 
         let db = connect_to(&config.db_name).await?;
+        ensure_extensions(&db, &config.extensions).await?;
 
         // Restore dump (strip psql metacommands, fix search_path)
         info!(project, key = target, "Restoring from S3");

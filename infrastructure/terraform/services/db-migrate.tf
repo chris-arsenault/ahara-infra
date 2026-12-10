@@ -12,7 +12,7 @@
 
 variable "migration_projects" {
   description = "Registered projects and their database names (keyed by project; the bare prefix entry is added automatically)"
-  type        = map(object({ db_name = string }))
+  type        = map(object({ db_name = string, extensions = optional(list(string), []) }))
   default = {
     "agents-of-glass"   = { db_name = "agents_of_glass" }
     svap                = { db_name = "svap" }
@@ -24,13 +24,13 @@ variable "migration_projects" {
     "glass-frontier"    = { db_name = "glass_frontier" }
     "tsonu-music"       = { db_name = "tsonu_music" }
     "score-shelf"       = { db_name = "score_shelf" }
-    "vellum-and-vector" = { db_name = "vellum_and_vector" }
+    "vellum-and-vector" = { db_name = "vellum_and_vector", extensions = ["postgis"] }
   }
 }
 
 locals {
   # Prepend the shared prefix project (its db_name == local.prefix)
-  all_migration_projects = merge(var.migration_projects, { (local.prefix) = { db_name = local.prefix } })
+  all_migration_projects = merge(var.migration_projects, { (local.prefix) = { db_name = local.prefix, extensions = [] } })
 }
 
 # --- S3 bucket for migration files ---

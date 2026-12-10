@@ -45,6 +45,28 @@ CREATE INDEX IF NOT EXISTS idx_seed_project ON seed_runs (project, created_at DE
 #[derive(Deserialize)]
 pub struct ProjectConfig {
     pub db_name: String,
+    #[serde(default)]
+    pub extensions: Vec<String>,
+}
+
+pub const ALLOWED_EXTENSIONS: &[&str] = &["postgis", "pg_trgm", "uuid-ossp", "citext"];
+
+pub fn validate_extension(ext: &str) -> Result<(), String> {
+    if ALLOWED_EXTENSIONS.contains(&ext) {
+        Ok(())
+    } else {
+        Err(format!("Unsupported database extension \"{ext}\""))
+    }
+}
+
+pub async fn ensure_extensions(db: &Client, extensions: &[String]) -> Result<(), BoxError> {
+    for ext in extensions {
+        validate_extension(ext)?;
+        info!(extension = ext, "Ensuring database extension");
+        db.batch_execute(&format!("CREATE EXTENSION IF NOT EXISTS \"{ext}\""))
+            .await?;
+    }
+    Ok(())
 }
 
 #[derive(Serialize, Default, Debug)]
@@ -844,4 +866,23 @@ pub async fn seed(
         applied: Some(count),
         ..Default::default()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn project_config_defaults_and_validates_extensions() {
+        let plain: ProjectConfig = serde_json::from_str(r#"{"db_name":"svap"}"#).unwrap();
+        assert_eq!(plain.db_name, "svap");
+        assert!(plain.extensions.is_empty());
+
+        let gis: ProjectConfig =
+            serde_json::from_str(r#"{"db_name":"vellum_and_vector","extensions":["postgis"]}"#)
+                .unwrap();
+        assert_eq!(gis.extensions, vec!["postgis"]);
+        assert!(validate_extension("postgis").is_ok());
+        assert!(validate_extension("dblink").is_err());
+    }
 }
