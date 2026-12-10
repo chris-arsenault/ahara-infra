@@ -10,7 +10,7 @@ module "project_vellum_and_vector" {
 
   prefix           = "vellum-and-vector"
   state_key_prefix = "projects/vellum-and-vector"
-  module_bundles   = ["website", "alb-api", "pipeline"]
+  module_bundles   = ["website", "alb-api", "pipeline", "cognito-app"]
   policy_modules   = ["terraform-state", "db-migrate", "s3-private-storage", "komodo-deploy", "ssm-write"]
 
   ssm_additional_parameter_paths = ["ahara/vellum-and-vector/database/*"]
