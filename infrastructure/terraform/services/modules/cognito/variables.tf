@@ -24,6 +24,12 @@ variable "managed_login_version" {
   default     = 1
 }
 
+variable "pre_token_version" {
+  description = "Pre-token-generation event version: V1_0 (ID token only) or V2_0 (access-token claims, needed for ahara_apps)."
+  type        = string
+  default     = "V1_0"
+}
+
 variable "pre_auth_lambda_arn" {
   description = "ARN of the Pre-Authentication Lambda trigger"
   type        = string

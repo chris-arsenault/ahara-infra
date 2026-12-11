@@ -24,8 +24,13 @@ resource "aws_cognito_user_pool" "pool" {
   dynamic "lambda_config" {
     for_each = var.pre_auth_lambda_arn != "" ? [1] : []
     content {
-      pre_authentication   = var.pre_auth_lambda_arn
-      pre_token_generation = var.pre_auth_lambda_arn
+      pre_authentication = var.pre_auth_lambda_arn
+
+      # V2_0 lets the trigger add access-token claims (ahara_apps).
+      pre_token_generation_config {
+        lambda_arn     = var.pre_auth_lambda_arn
+        lambda_version = var.pre_token_version
+      }
     }
   }
 
@@ -69,7 +74,11 @@ resource "aws_cognito_user_pool_domain" "domain" {
   certificate_arn       = aws_acm_certificate.domain.arn
   managed_login_version = var.managed_login_version
 
-  depends_on = [aws_acm_certificate_validation.domain]
+  depends_on = [
+    aws_acm_certificate_validation.domain,
+    # Under managed login an unbranded hosted-login client has no sign-in page.
+    aws_cognito_managed_login_branding.hosted,
+  ]
 }
 
 resource "aws_route53_record" "domain" {

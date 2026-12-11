@@ -8,6 +8,11 @@
 # the apex zone (ahara.io), which is owned by ahara-portal.
 # =============================================================================
 
+# Cross-repo contract published by ahara-auth (infrastructure/terraform/pool-trigger.tf).
+data "aws_ssm_parameter" "ahara_auth_pool_trigger" {
+  name = "/ahara-auth/pool-trigger/arn"
+}
+
 module "cognito" {
   source = "./modules/cognito"
 
@@ -18,7 +23,15 @@ module "cognito" {
     svap    = "svap-app"
     canonry = "${local.prefix}-canonry-app"
   }
-  pre_auth_lambda_arn = module.auth_trigger.function_arn
+  # The trigger lives in ahara-auth; see docs/recovery.md there. Reverting to
+  # module.auth_trigger.function_arn points the pool back at the ahara-infra
+  # trigger, which stays deployed until the ahara-auth trigger has soaked.
+  pre_auth_lambda_arn = nonsensitive(data.aws_ssm_parameter.ahara_auth_pool_trigger.value)
+  # V2 events let the trigger add the ahara_apps access-token claim.
+  pre_token_version = "V2_0"
+  # Managed login: needed for chat-agent sign-in (CIMD). Every hosted-login
+  # client has a branding first (managed-login.tf).
+  managed_login_version = 2
 
   # Cognito CreateUserPoolDomain verifies that the PARENT domain
   # (services.ahara.io) has an A record before it succeeds. That record
