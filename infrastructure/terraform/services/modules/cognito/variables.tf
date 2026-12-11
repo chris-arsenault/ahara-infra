@@ -18,6 +18,12 @@ variable "clients" {
   type        = map(string)
 }
 
+variable "managed_login_version" {
+  description = "Hosted sign-in pages on the domain: 1 is the classic hosted UI, 2 is managed login. CIMD (chat-agent sign-in) works only with 2, and under 2 a client without a managed login branding gets no sign-in page."
+  type        = number
+  default     = 1
+}
+
 variable "pre_auth_lambda_arn" {
   description = "ARN of the Pre-Authentication Lambda trigger"
   type        = string

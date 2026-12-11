@@ -64,9 +64,10 @@ resource "aws_acm_certificate_validation" "domain" {
 }
 
 resource "aws_cognito_user_pool_domain" "domain" {
-  domain          = var.domain_name
-  user_pool_id    = aws_cognito_user_pool.pool.id
-  certificate_arn = aws_acm_certificate.domain.arn
+  domain                = var.domain_name
+  user_pool_id          = aws_cognito_user_pool.pool.id
+  certificate_arn       = aws_acm_certificate.domain.arn
+  managed_login_version = var.managed_login_version
 
   depends_on = [aws_acm_certificate_validation.domain]
 }
