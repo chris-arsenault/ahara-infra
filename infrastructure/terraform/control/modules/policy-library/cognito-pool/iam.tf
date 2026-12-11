@@ -22,6 +22,11 @@ data "aws_iam_policy_document" "this" {
       "cognito-idp:DeleteResourceServer",
       "cognito-idp:DescribeResourceServer",
       "cognito-idp:UpdateResourceServer",
+      "cognito-idp:CreateManagedLoginBranding",
+      "cognito-idp:DescribeManagedLoginBranding",
+      "cognito-idp:DescribeManagedLoginBrandingByClient",
+      "cognito-idp:UpdateManagedLoginBranding",
+      "cognito-idp:DeleteManagedLoginBranding",
       "cognito-idp:TagResource",
       "cognito-idp:UntagResource"
     ]
