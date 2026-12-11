@@ -74,6 +74,52 @@ resource "aws_iam_role_policy" "ahara_auth_lambda_edge" {
   })
 }
 
+# Chat-agent sign-in on the shared pool: ahara-auth owns the shared CIMD
+# policy (through the awscc provider, which calls Cloud Control) and one
+# resource server per product, which binds the product URL into the token's
+# aud. These actions cannot change the pool's settings, triggers or MFA.
+resource "aws_iam_role_policy" "ahara_auth_agent_sign_in" {
+  name = "ahara-auth-agent-sign-in"
+  role = module.project_ahara_auth.role_name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "CimdPoliciesAndResourceServers"
+        Effect = "Allow"
+        Action = [
+          "cognito-idp:CreateCIMDPolicy",
+          "cognito-idp:DescribeCIMDPolicy",
+          "cognito-idp:UpdateCIMDPolicy",
+          "cognito-idp:DeleteCIMDPolicy",
+          "cognito-idp:ListCIMDPolicies",
+          "cognito-idp:ListClientMetadataURLs",
+          "cognito-idp:UpdateClientMetadataURLState",
+          "cognito-idp:CreateResourceServer",
+          "cognito-idp:DescribeResourceServer",
+          "cognito-idp:UpdateResourceServer",
+          "cognito-idp:DeleteResourceServer",
+          "cognito-idp:ListResourceServers",
+        ]
+        Resource = "arn:aws:cognito-idp:us-east-1:${local.account_id}:userpool/*"
+      },
+      {
+        Sid    = "CloudControlForAwscc"
+        Effect = "Allow"
+        Action = [
+          "cloudformation:CreateResource",
+          "cloudformation:GetResource",
+          "cloudformation:UpdateResource",
+          "cloudformation:DeleteResource",
+          "cloudformation:GetResourceRequestStatus",
+          "cloudformation:ListResources",
+        ]
+        Resource = "*"
+      },
+    ]
+  })
+}
+
 # Scratch user pools for spikes and tests. Scoped by the Project tag so this
 # role can create and delete its own pools but cannot change the shared pool,
 # which carries Project = ahara.
