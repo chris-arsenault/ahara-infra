@@ -174,6 +174,14 @@ resource "aws_wafv2_web_acl" "alb" {
           }
         }
 
+        # Re-blocked below except for the ahara-auth key JWKS fetch.
+        rule_action_override {
+          name = "NoUserAgent_HEADER"
+          action_to_use {
+            count {}
+          }
+        }
+
         # Preserve enforcement and rule ordering; only the block response changes.
         rule_action_override {
           name = "GenericLFI_BODY"
@@ -361,6 +369,85 @@ resource "aws_wafv2_web_acl" "alb" {
     visibility_config {
       cloudwatch_metrics_enabled = true
       metric_name                = "${local.prefix}-rate-limit-ip"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  # Re-block requests without a User-Agent, except the ALB's own fetch of the
+  # ahara-auth key JWKS. ALB jwt-validation fetches JWKS from AWS addresses
+  # with no User-Agent; when this WAF blocked that fetch, the ALB answered
+  # every API-key request with 562 JWKS Request Failed (WAF log
+  # NoUserAgent_HEADER, 2026-12-11). The exempt response is a static public
+  # key set.
+  rule {
+    name     = "NoUserAgent-except-key-jwks"
+    priority = 5
+
+    action {
+      block {}
+    }
+
+    statement {
+      and_statement {
+        statement {
+          label_match_statement {
+            scope = "LABEL"
+            key   = "awswaf:managed:aws:core-rule-set:NoUserAgent_Header"
+          }
+        }
+        statement {
+          not_statement {
+            statement {
+              and_statement {
+                statement {
+                  byte_match_statement {
+                    positional_constraint = "EXACTLY"
+                    search_string         = "api.account.ahara.io"
+                    field_to_match {
+                      single_header { name = "host" }
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "LOWERCASE"
+                    }
+                  }
+                }
+                statement {
+                  byte_match_statement {
+                    positional_constraint = "EXACTLY"
+                    search_string         = "/.well-known/jwks.json"
+                    field_to_match {
+                      uri_path {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+                statement {
+                  byte_match_statement {
+                    positional_constraint = "EXACTLY"
+                    search_string         = "GET"
+                    field_to_match {
+                      method {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${local.prefix}-no-user-agent-except-key-jwks"
       sampled_requests_enabled   = true
     }
   }
