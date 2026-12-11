@@ -22,3 +22,11 @@ resource "aws_cognito_user" "chris" {
     name           = "chris"
   }
 }
+
+# The owner's subject, for products that give the owner an administrator surface
+# (rolling-local's /admin routes check the access token's sub against it).
+resource "aws_ssm_parameter" "owner_subject" {
+  name  = "/ahara/cognito/owner-subject"
+  type  = "String"
+  value = aws_cognito_user.chris.sub
+}
