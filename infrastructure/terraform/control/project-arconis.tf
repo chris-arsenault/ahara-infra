@@ -27,5 +27,6 @@ module "project_arconis" {
 
   ssm_additional_parameter_paths = [
     "ahara/arconis/*",
+    "ahara/auth-trigger/clients/arconis",
   ]
 }
