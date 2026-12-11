@@ -40,6 +40,14 @@ locals {
       "lambda-deploy",
       "iam-roles",
     ])
+
+    # ahara-tf-patterns modules/edge: CloudFront with the ahara-auth key
+    # swapper in front of an alb-api hostname.
+    edge = toset([
+      "cloudfront-distribution",
+      "acm-dns",
+      "edge-swapper",
+    ])
   }
 
   # Validate that every requested bundle is known

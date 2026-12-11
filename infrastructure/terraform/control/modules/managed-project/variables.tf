@@ -37,7 +37,7 @@ variable "secrets_manager_additional_secret_arns" {
 }
 
 variable "module_bundles" {
-  description = "ahara-tf-patterns modules this project uses. Auto-expands to the set of policy primitives each module needs. Valid values: 'website', 'alb-api', 'alb-api-truenas', 'cognito-app', 'lambda'."
+  description = "ahara-tf-patterns modules this project uses. Auto-expands to the set of policy primitives each module needs. Valid values: 'website', 'alb-api', 'alb-api-truenas', 'cognito-app', 'lambda', 'edge'."
   type        = set(string)
   default     = []
 }

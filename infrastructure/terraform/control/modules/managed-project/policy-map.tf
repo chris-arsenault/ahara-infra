@@ -71,6 +71,12 @@ module "cloudfront-distribution" {
   account_id = var.account_id
 }
 
+module "edge-swapper" {
+  source     = "../policy-library/edge-swapper"
+  prefix     = var.prefix
+  account_id = var.account_id
+}
+
 module "cloudwatch-rum" {
   source     = "../policy-library/cloudwatch-rum"
   prefix     = var.prefix
@@ -269,6 +275,7 @@ locals {
     "s3-website"                  = module.s3-website.policy_json
     "fdroid-publish"              = module.fdroid-publish.policy_json
     "cloudfront-distribution"     = module.cloudfront-distribution.policy_json
+    "edge-swapper"                = module.edge-swapper.policy_json
     "cloudwatch-rum"              = module.cloudwatch-rum.policy_json
     "acm-dns"                     = module.acm-dns.policy_json
     "cognito-client"              = module.cognito-client.policy_json
