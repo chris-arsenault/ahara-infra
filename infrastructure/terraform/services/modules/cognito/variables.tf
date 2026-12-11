@@ -24,6 +24,12 @@ variable "managed_login_version" {
   default     = 1
 }
 
+variable "hosted_login_client_ids" {
+  description = "IDs of the clients that use the hosted code flow; each gets a managed login branding before the domain switches to managed login."
+  type        = set(string)
+  default     = []
+}
+
 variable "pre_token_version" {
   description = "Pre-token-generation event version: V1_0 (ID token only) or V2_0 (access-token claims, needed for ahara_apps)."
   type        = string

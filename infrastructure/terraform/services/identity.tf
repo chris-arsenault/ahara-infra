@@ -13,6 +13,24 @@ data "aws_ssm_parameter" "ahara_auth_pool_trigger" {
   name = "/ahara-auth/pool-trigger/arn"
 }
 
+# Hosted-login clients, for their managed login brandings. Read through the
+# published pool ID, not the module output, so the list is known at plan time
+# while the pool itself has changes. A client created by another repository
+# gets its branding on the next apply here.
+data "aws_ssm_parameter" "user_pool_id" {
+  name = "/ahara/cognito/user-pool-id"
+}
+
+data "aws_cognito_user_pool_clients" "all" {
+  user_pool_id = nonsensitive(data.aws_ssm_parameter.user_pool_id.value)
+}
+
+data "aws_cognito_user_pool_client" "each" {
+  for_each     = toset(data.aws_cognito_user_pool_clients.all.client_ids)
+  user_pool_id = nonsensitive(data.aws_ssm_parameter.user_pool_id.value)
+  client_id    = each.value
+}
+
 module "cognito" {
   source = "./modules/cognito"
 
@@ -32,6 +50,10 @@ module "cognito" {
   # Managed login: needed for chat-agent sign-in (CIMD). Every hosted-login
   # client has a branding first (managed-login.tf).
   managed_login_version = 2
+  hosted_login_client_ids = toset([
+    for id, client in data.aws_cognito_user_pool_client.each : id
+    if contains(coalesce(client.allowed_oauth_flows, []), "code")
+  ])
 
   # Cognito CreateUserPoolDomain verifies that the PARENT domain
   # (services.ahara.io) has an A record before it succeeds. That record
