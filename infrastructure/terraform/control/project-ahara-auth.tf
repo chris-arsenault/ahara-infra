@@ -20,7 +20,11 @@ module "project_ahara_auth" {
   prefix           = "ahara-auth"
   state_key_prefix = "projects/ahara-auth"
 
-  module_bundles = ["website", "alb-api", "lambda"]
+  module_bundles = ["website", "alb-api", "lambda", "cognito-app"]
+
+  # The account app publishes its client ID to the auth-trigger client map
+  # contract, like every other app on the pool.
+  ssm_additional_parameter_paths = ["ahara/auth-trigger/clients/account"]
 
   policy_modules = [
     "terraform-state",
