@@ -12,7 +12,7 @@ module "project_tastebase" {
   prefix           = "tastebase"
   state_key_prefix = "projects/tastebase"
 
-  module_bundles = ["website", "alb-api", "cognito-app"]
+  module_bundles = ["website", "alb-api", "edge", "cognito-app"]
 
   policy_modules = [
     "terraform-state",
