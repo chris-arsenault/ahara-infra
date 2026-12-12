@@ -11,7 +11,10 @@ resource "aws_cognito_user_pool" "pool" {
 
   auto_verified_attributes = ["email"]
   alias_attributes         = ["email"]
-  mfa_configuration        = "ON"
+  # Accounts with TOTP enabled are challenged on every sign-in; the ahara-auth
+  # pool trigger refuses tokens to accounts with internal access until they
+  # enroll. Revert: set back to "ON" (ahara-auth docs/recovery.md, step 6).
+  mfa_configuration = "OPTIONAL"
 
   password_policy {
     minimum_length    = 8
