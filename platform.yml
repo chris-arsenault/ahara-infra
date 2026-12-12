@@ -11,6 +11,7 @@ rust_artifacts:
     - cors-handler
     - db-migrate
     - db-migrate-truenas
+    - grafana-dashboard-bootstrap
     - grafana-dashboard-deploy
     - komodo-proxy
     - og-server
