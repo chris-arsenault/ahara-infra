@@ -7,6 +7,8 @@ data "aws_iam_policy_document" "this" {
       "cognito-idp:DeleteUserPool",
       "cognito-idp:UpdateUserPool",
       "cognito-idp:DescribeUserPool",
+      # Terraform changes mfa_configuration through this call, not UpdateUserPool.
+      "cognito-idp:SetUserPoolMfaConfig",
       "cognito-idp:ListUserPoolClients",
       "cognito-idp:AdminCreateUser",
       "cognito-idp:AdminDeleteUser",
