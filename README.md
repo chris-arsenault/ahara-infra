@@ -18,7 +18,7 @@ cd backend && cargo lambda build --release
 |---|---|---|
 | control | OIDC provider, deployer IAM roles, policy library, per-project deployer modules | `infrastructure/terraform/control/` |
 | network | VPC, subnets, NAT, ALB, Route53, WAF, reverse proxy, routes to the ahara-vpn endpoint | `infrastructure/terraform/network/` |
-| services | Cognito, RDS, 7 Rust Lambdas (auth-trigger, ci-ingest, cors-handler, db-migrate, db-migrate-truenas, komodo-proxy, og-server) | `infrastructure/terraform/services/` |
+| services | Cognito and the client map for the ahara-auth pool trigger, RDS, Rust Lambdas (ci-ingest, cors-handler, db-migrate, db-migrate-truenas, komodo-proxy, og-server) | `infrastructure/terraform/services/` |
 
 All three layers share a single Terraform state (`ahara/infra.tfstate` in
 `tfstate-559098897826`) and are applied as one operation.

@@ -39,9 +39,7 @@ module "cognito" {
     svap    = "svap-app"
     canonry = "${local.prefix}-canonry-app"
   }
-  # The trigger lives in ahara-auth; see docs/recovery.md there. Reverting to
-  # module.auth_trigger.function_arn points the pool back at the ahara-infra
-  # trigger, which stays deployed until the ahara-auth trigger has soaked.
+  # The trigger lives in ahara-auth; see docs/recovery.md there.
   pre_auth_lambda_arn = nonsensitive(data.aws_ssm_parameter.ahara_auth_pool_trigger.value)
   # V2 events let the trigger add the ahara_apps access-token claim.
   pre_token_version = "V2_0"

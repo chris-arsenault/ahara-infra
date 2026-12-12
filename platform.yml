@@ -7,7 +7,6 @@ rust_dir: backend
 rust_shared_crates_dir: .
 rust_artifacts:
   lambdas:
-    - auth-trigger
     - ci-ingest
     - cors-handler
     - db-migrate

@@ -43,9 +43,9 @@ infrastructure/terraform/
 ├── locals.tf       # prefix = "ahara"
 ├── control/        # IAM, OIDC, deployer roles, policy library
 ├── network/        # VPC, subnets, ALB, NAT, SGs, Route53, VPN routes
-└── services/       # Cognito, RDS, auth-trigger, db-migrate, CORS,
+└── services/       # Cognito, RDS, client map, db-migrate, CORS,
                     # CI-ingest, komodo-proxy, observability, OG server
-backend/            # Rust Lambda workspace (7 crates)
+backend/            # Rust Lambda workspace
 db/migrations/      # Platform-level migrations
 scripts/deploy.sh   # cargo lambda build + terraform apply
 ```
