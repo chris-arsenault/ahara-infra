@@ -39,6 +39,10 @@ module "cognito" {
     svap    = "svap-app"
     canonry = "${local.prefix}-canonry-app"
   }
+  # Canonry's AWS Sync signs in on the managed login pages; port 5000 is its dev server.
+  client_callback_urls = {
+    canonry = ["https://the-canonry.com/", "https://www.the-canonry.com/", "http://localhost:5000/"]
+  }
   # The trigger lives in ahara-auth; see docs/recovery.md there.
   pre_auth_lambda_arn = nonsensitive(data.aws_ssm_parameter.ahara_auth_pool_trigger.value)
   # V2 events let the trigger add the ahara_apps access-token claim.

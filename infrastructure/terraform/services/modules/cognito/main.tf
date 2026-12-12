@@ -98,4 +98,11 @@ resource "aws_cognito_user_pool_client" "clients" {
   explicit_auth_flows = local.default_auth_flows
 
   supported_identity_providers = ["COGNITO"]
+
+  # Clients with callback URLs sign in on the managed login pages (code + PKCE).
+  allowed_oauth_flows_user_pool_client = contains(keys(var.client_callback_urls), each.key)
+  allowed_oauth_flows                  = contains(keys(var.client_callback_urls), each.key) ? ["code"] : null
+  allowed_oauth_scopes                 = contains(keys(var.client_callback_urls), each.key) ? ["openid", "email", "profile"] : null
+  callback_urls                        = lookup(var.client_callback_urls, each.key, null)
+  logout_urls                          = lookup(var.client_callback_urls, each.key, null)
 }
