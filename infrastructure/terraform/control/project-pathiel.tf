@@ -17,6 +17,7 @@ module "project_pathiel" {
   policy_modules = [
     "terraform-state",
     "db-migrate",
+    "ssm-write",
   ]
 
   ssm_additional_parameter_paths = ["ahara/auth-trigger/clients/pathiel"]
