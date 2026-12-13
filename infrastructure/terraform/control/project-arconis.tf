@@ -10,7 +10,7 @@ module "project_arconis" {
   allow_pull_request = true
   prefix             = "arconis"
   state_key_prefix   = "projects/arconis"
-  module_bundles     = ["website"]
+  module_bundles     = ["website", "edge"]
   policy_modules = [
     "terraform-state",
     "ec2-vpc-compute",
