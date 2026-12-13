@@ -12,7 +12,7 @@ module "project_linkdrop" {
   prefix           = "linkdrop"
   state_key_prefix = "projects/linkdrop"
 
-  module_bundles = ["website", "alb-api", "cognito-app", "lambda"]
+  module_bundles = ["website", "alb-api", "edge", "cognito-app", "lambda"]
 
   ssm_additional_parameter_paths = ["ahara/auth-trigger/clients/linkdrop-app"]
 
