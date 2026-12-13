@@ -90,9 +90,151 @@ resource "aws_wafv2_web_acl" "alb" {
     }
   }
 
+  # Label authenticated JSON endpoints that intentionally accept source code
+  # (CI retained source batches, Pathiel widget TSX/JSX and Markdown lessons).
+  # These bodies exceed the 8 KiB managed limit and can match body-oriented
+  # RFI/LFI/XSS signatures by design. Downstream rules still enforce IP
+  # reputation and IP rate limiting, ALB/Lambda enforces auth, and each Lambda
+  # enforces typed JSON parsing and body size limits (CI ingest: 900 KB,
+  # Pathiel: 768 KiB within ALB's 1 MiB Lambda invocation cap).
+  rule {
+    name     = "LabelSourceCodePost"
+    priority = 2
+
+    action {
+      count {}
+    }
+
+    rule_label {
+      name = "ahara:source-code-post"
+    }
+
+    statement {
+      or_statement {
+        statement {
+          and_statement {
+            statement {
+              byte_match_statement {
+                positional_constraint = "EXACTLY"
+                search_string         = "/api/ci/batch"
+                field_to_match {
+                  uri_path {}
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "NONE"
+                }
+              }
+            }
+            statement {
+              byte_match_statement {
+                positional_constraint = "EXACTLY"
+                search_string         = "ci.services.ahara.io"
+                field_to_match {
+                  single_header { name = "host" }
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "LOWERCASE"
+                }
+              }
+            }
+            statement {
+              byte_match_statement {
+                positional_constraint = "EXACTLY"
+                search_string         = "POST"
+                field_to_match {
+                  method {}
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "NONE"
+                }
+              }
+            }
+            statement {
+              byte_match_statement {
+                positional_constraint = "STARTS_WITH"
+                search_string         = "application/json"
+                field_to_match {
+                  single_header { name = "content-type" }
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "LOWERCASE"
+                }
+              }
+            }
+          }
+        }
+        statement {
+          and_statement {
+            statement {
+              byte_match_statement {
+                positional_constraint = "EXACTLY"
+                search_string         = "api.pathiel.ahara.io"
+                field_to_match {
+                  single_header { name = "host" }
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "LOWERCASE"
+                }
+              }
+            }
+            statement {
+              byte_match_statement {
+                positional_constraint = "EXACTLY"
+                search_string         = "/mcp"
+                field_to_match {
+                  uri_path {}
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "NONE"
+                }
+              }
+            }
+            statement {
+              byte_match_statement {
+                positional_constraint = "EXACTLY"
+                search_string         = "POST"
+                field_to_match {
+                  method {}
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "NONE"
+                }
+              }
+            }
+            statement {
+              regex_match_statement {
+                regex_string = "^application/json([[:space:]]*;.*)?$"
+                field_to_match {
+                  single_header { name = "content-type" }
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "LOWERCASE"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${local.prefix}-label-source-code-post"
+      sampled_requests_enabled   = true
+    }
+  }
+
   rule {
     name     = "AWS-AWSManagedRulesCommonRuleSet"
-    priority = 2
+    priority = 3
 
     override_action {
       none {}
@@ -103,65 +245,12 @@ resource "aws_wafv2_web_acl" "alb" {
         vendor_name = "AWS"
         name        = "AWSManagedRulesCommonRuleSet"
 
-        # Engineering batches contain retained source code, which can match
-        # body-oriented RFI/XSS signatures by design. The ingest Lambda still
-        # enforces its bearer token, typed payload, and batch/body limits.
         scope_down_statement {
           not_statement {
             statement {
-              and_statement {
-                statement {
-                  byte_match_statement {
-                    positional_constraint = "EXACTLY"
-                    search_string         = "/api/ci/batch"
-                    field_to_match {
-                      uri_path {}
-                    }
-                    text_transformation {
-                      priority = 0
-                      type     = "NONE"
-                    }
-                  }
-                }
-                statement {
-                  byte_match_statement {
-                    positional_constraint = "EXACTLY"
-                    search_string         = "ci.services.ahara.io"
-                    field_to_match {
-                      single_header { name = "host" }
-                    }
-                    text_transformation {
-                      priority = 0
-                      type     = "LOWERCASE"
-                    }
-                  }
-                }
-                statement {
-                  byte_match_statement {
-                    positional_constraint = "EXACTLY"
-                    search_string         = "POST"
-                    field_to_match {
-                      method {}
-                    }
-                    text_transformation {
-                      priority = 0
-                      type     = "NONE"
-                    }
-                  }
-                }
-                statement {
-                  byte_match_statement {
-                    positional_constraint = "STARTS_WITH"
-                    search_string         = "application/json"
-                    field_to_match {
-                      single_header { name = "content-type" }
-                    }
-                    text_transformation {
-                      priority = 0
-                      type     = "LOWERCASE"
-                    }
-                  }
-                }
+              label_match_statement {
+                scope = "LABEL"
+                key   = "ahara:source-code-post"
               }
             }
           }
@@ -204,11 +293,12 @@ resource "aws_wafv2_web_acl" "alb" {
     }
   }
 
-  # Re-block the managed size label outside the CI ingest and Sulion MCP routes.
-  # The Sulion reverse proxy and service enforce 256 KiB on the actual body.
+  # Re-block the managed size label outside the CI ingest, Sulion MCP, and
+  # Pathiel MCP routes. Sulion enforces 256 KiB; Pathiel enforces 768 KiB (within
+  # ALB's 1 MiB Lambda invocation cap) to support bulk authoring and widgets.
   rule {
     name     = "SizeRestrictions-except-report-ingest"
-    priority = 3
+    priority = 4
 
     action {
       block {}
@@ -230,6 +320,65 @@ resource "aws_wafv2_web_acl" "alb" {
                   byte_match_statement {
                     positional_constraint = "EXACTLY"
                     search_string         = "sulion.services.ahara.io"
+                    field_to_match {
+                      single_header { name = "host" }
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "LOWERCASE"
+                    }
+                  }
+                }
+                statement {
+                  byte_match_statement {
+                    positional_constraint = "EXACTLY"
+                    search_string         = "/mcp"
+                    field_to_match {
+                      uri_path {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+                statement {
+                  byte_match_statement {
+                    positional_constraint = "EXACTLY"
+                    search_string         = "POST"
+                    field_to_match {
+                      method {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+                statement {
+                  regex_match_statement {
+                    regex_string = "^application/json([[:space:]]*;.*)?$"
+                    field_to_match {
+                      single_header { name = "content-type" }
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "LOWERCASE"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        statement {
+          not_statement {
+            statement {
+              and_statement {
+                statement {
+                  byte_match_statement {
+                    positional_constraint = "EXACTLY"
+                    search_string         = "api.pathiel.ahara.io"
                     field_to_match {
                       single_header { name = "host" }
                     }
@@ -353,7 +502,7 @@ resource "aws_wafv2_web_acl" "alb" {
 
   rule {
     name     = "RateLimitByIp"
-    priority = 4
+    priority = 5
 
     action {
       block {}
@@ -381,7 +530,7 @@ resource "aws_wafv2_web_acl" "alb" {
   # key set.
   rule {
     name     = "NoUserAgent-except-key-jwks"
-    priority = 5
+    priority = 6
 
     action {
       block {}
