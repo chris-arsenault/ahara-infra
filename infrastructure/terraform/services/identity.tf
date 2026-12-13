@@ -32,9 +32,10 @@ data "aws_cognito_user_pool_client" "each" {
 module "cognito" {
   source = "./modules/cognito"
 
-  user_pool_name = coalesce(var.cognito_user_pool_name, "${local.prefix}-users")
-  domain_name    = local.auth_domain
-  domain_zone_id = var.route53_zone_id
+  user_pool_name        = coalesce(var.cognito_user_pool_name, "${local.prefix}-users")
+  existing_user_pool_id = nonsensitive(data.aws_ssm_parameter.user_pool_id.value)
+  domain_name           = local.auth_domain
+  domain_zone_id        = var.route53_zone_id
   clients = length(var.cognito_clients) > 0 ? var.cognito_clients : {
     svap    = "svap-app"
     canonry = "${local.prefix}-canonry-app"
@@ -43,7 +44,7 @@ module "cognito" {
   client_callback_urls = {
     canonry = ["https://the-canonry.com/", "https://www.the-canonry.com/", "http://localhost:5000/"]
   }
-  # The trigger lives in ahara-auth; see docs/recovery.md there.
+  # The trigger lives in ahara-auth.
   pre_auth_lambda_arn = nonsensitive(data.aws_ssm_parameter.ahara_auth_pool_trigger.value)
   # V2 events let the trigger add the ahara_apps access-token claim.
   pre_token_version = "V2_0"

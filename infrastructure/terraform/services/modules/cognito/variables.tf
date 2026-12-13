@@ -3,6 +3,11 @@ variable "user_pool_name" {
   type        = string
 }
 
+variable "existing_user_pool_id" {
+  description = "Published ID of the shared pool, used to configure WebAuthn MFA before updating its sign-in policy."
+  type        = string
+}
+
 variable "domain_name" {
   description = "Custom domain name for Cognito (e.g., auth.example.com)"
   type        = string

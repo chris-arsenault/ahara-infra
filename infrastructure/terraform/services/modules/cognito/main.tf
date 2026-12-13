@@ -13,7 +13,7 @@ resource "aws_cognito_user_pool" "pool" {
   alias_attributes         = ["email"]
   # Accounts with TOTP enabled are challenged on every sign-in; the ahara-auth
   # pool trigger refuses tokens to accounts with internal access until they
-  # enroll. Revert: set back to "ON" (ahara-auth docs/recovery.md, step 6).
+  # enroll.
   mfa_configuration = "OPTIONAL"
 
   password_policy {
@@ -22,6 +22,10 @@ resource "aws_cognito_user_pool" "pool" {
     require_numbers   = true
     require_symbols   = false
     require_uppercase = true
+  }
+
+  sign_in_policy {
+    allowed_first_auth_factors = ["PASSWORD", "WEB_AUTHN"]
   }
 
   dynamic "lambda_config" {
@@ -39,6 +43,32 @@ resource "aws_cognito_user_pool" "pool" {
 
   software_token_mfa_configuration {
     enabled = true
+  }
+
+  lifecycle {
+    # The compatibility script owns this whole block until hashicorp/aws
+    # supports FactorConfiguration (hashicorp/terraform-provider-aws#47598).
+    ignore_changes = [web_authn_configuration]
+  }
+
+  # Cognito requires the WebAuthn factor configuration before the sign-in policy update.
+  depends_on = [terraform_data.passkey_mfa]
+}
+
+resource "terraform_data" "passkey_mfa" {
+  triggers_replace = {
+    pool_id          = var.existing_user_pool_id
+    relying_party_id = var.domain_name
+    script_sha256    = filesha256("${path.module}/set-passkey-mfa.sh")
+  }
+
+  provisioner "local-exec" {
+    command = "bash \"$COGNITO_PASSKEY_SCRIPT\" \"$COGNITO_POOL_ID\" \"$COGNITO_RP_ID\""
+    environment = {
+      COGNITO_PASSKEY_SCRIPT = "${path.module}/set-passkey-mfa.sh"
+      COGNITO_POOL_ID        = self.triggers_replace.pool_id
+      COGNITO_RP_ID          = self.triggers_replace.relying_party_id
+    }
   }
 }
 
