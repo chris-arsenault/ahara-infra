@@ -31,6 +31,9 @@ resource "aws_cognito_user_pool" "pool" {
   dynamic "lambda_config" {
     for_each = var.pre_auth_lambda_arn != "" ? [1] : []
     content {
+      # Managed signup omits optional email. The shared trigger confirms
+      # eligible username-only signups. Email verification stays with Cognito.
+      pre_sign_up        = var.pre_auth_lambda_arn
       pre_authentication = var.pre_auth_lambda_arn
 
       # V2_0 lets the trigger add access-token claims (ahara_apps).
