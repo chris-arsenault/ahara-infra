@@ -378,3 +378,126 @@ async fn test_maximum_quality_function_batch() {
         .get(0);
     assert_eq!(count, 250);
 }
+
+#[tokio::test]
+async fn test_ingest_batch_deduplicates_duplicate_keys_within_batch() {
+    let (client, _container) = setup().await;
+    db::upsert_build(&client, &sample_report("run-700"))
+        .await
+        .unwrap();
+    let scan = QualityScanReport {
+        scan_id: "run-700:qlty".into(),
+        run_id: "run-700".into(),
+        repo: "chris-arsenault/test-repo".into(),
+        branch: "main".into(),
+        commit_sha: "789abc".into(),
+        qlty_version: "0.641.0".into(),
+        analyzer_digest: "sha256:qlty".into(),
+        config_digest: "sha256:config".into(),
+        status: "pending".into(),
+        files: Some(1),
+        functions: Some(0),
+        code_lines: Some(10),
+        complexity: Some(2),
+        cyclomatic: Some(2),
+        findings: Some(2),
+        debt_minutes: Some(10),
+        duplicated_lines: Some(0),
+        started_at: Some("2026-08-10T12:00:00Z".into()),
+    };
+    db::start_quality_scan(&client, &scan).await.unwrap();
+
+    let findings_batch = BatchReport::QualityFindings {
+        scan_id: scan.scan_id.clone(),
+        items: vec![
+            QualityFinding {
+                fingerprint: "same-line-dup".into(),
+                path: "src/desk.ts".into(),
+                start_line: Some(219),
+                end_line: Some(219),
+                start_byte: Some(8266),
+                end_byte: Some(8281),
+                tool: "qlty".into(),
+                driver: "structure".into(),
+                rule_key: "boolean-logic".into(),
+                message: "Complex binary expression".into(),
+                level: "medium".into(),
+                language: "typescript".into(),
+                category: "structure".into(),
+                effort_minutes: Some(5),
+                value: None,
+                value_delta: None,
+                other_locations: json!([]),
+                properties: json!({}),
+            },
+            QualityFinding {
+                fingerprint: "same-line-dup".into(),
+                path: "src/desk.ts".into(),
+                start_line: Some(219),
+                end_line: Some(219),
+                start_byte: Some(8288),
+                end_byte: Some(8300),
+                tool: "qlty".into(),
+                driver: "structure".into(),
+                rule_key: "boolean-logic".into(),
+                message: "Complex binary expression".into(),
+                level: "medium".into(),
+                language: "typescript".into(),
+                category: "structure".into(),
+                effort_minutes: Some(5),
+                value: None,
+                value_delta: None,
+                other_locations: json!([]),
+                properties: json!({}),
+            },
+        ],
+    };
+    db::ingest_batch(&client, &findings_batch).await.unwrap();
+
+    let row = client
+        .query_one(
+            "SELECT COUNT(*), MAX(start_byte)
+             FROM quality_finding
+             WHERE scan_id = 'run-700:qlty' AND fingerprint = 'same-line-dup'",
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_eq!(row.get::<_, i64>(0), 1);
+    assert_eq!(row.get::<_, i32>(1), 8288);
+
+    let checks_batch = BatchReport::Checks {
+        run_id: "run-700".into(),
+        items: vec![
+            CheckReport {
+                job_name: "ci".into(),
+                name: "Run step".into(),
+                category: "other".into(),
+                status: "failure".into(),
+                started_at: None,
+                completed_at: None,
+                duration_ms: Some(10),
+            },
+            CheckReport {
+                job_name: "ci".into(),
+                name: "Run step".into(),
+                category: "other".into(),
+                status: "success".into(),
+                started_at: None,
+                completed_at: None,
+                duration_ms: Some(20),
+            },
+        ],
+    };
+    db::ingest_batch(&client, &checks_batch).await.unwrap();
+
+    let status: String = client
+        .query_one(
+            "SELECT status FROM ci_check WHERE run_id = 'run-700' AND name = 'Run step'",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(status, "success");
+}

@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
+use std::hash::Hash;
 use tokio_postgres::Client;
 
 const MIGRATIONS: &[(&str, &str)] = &[(
@@ -460,8 +462,23 @@ pub async fn complete_quality_scan(
         .await
 }
 
-fn batch_items_json<T: Serialize>(items: &[T]) -> Value {
-    serde_json::to_value(items).expect("engineering report batch items serialize")
+fn dedup_batch_items_json<'a, T, K, F>(items: &'a [T], key_fn: F) -> Value
+where
+    T: Serialize,
+    K: Eq + Hash,
+    F: Fn(&'a T) -> K,
+{
+    let mut last_index = HashMap::with_capacity(items.len());
+    for (index, item) in items.iter().enumerate() {
+        last_index.insert(key_fn(item), index);
+    }
+    let deduped: Vec<&T> = items
+        .iter()
+        .enumerate()
+        .filter(|(index, item)| last_index.get(&key_fn(item)) == Some(index))
+        .map(|(_, item)| item)
+        .collect();
+    serde_json::to_value(deduped).expect("engineering report batch items serialize")
 }
 
 pub async fn ingest_batch(
@@ -470,7 +487,7 @@ pub async fn ingest_batch(
 ) -> Result<(), tokio_postgres::Error> {
     match batch {
         BatchReport::Checks { run_id, items } => {
-            let items = batch_items_json(items);
+            let items = dedup_batch_items_json(items, |item| (&item.job_name, &item.name));
             client
                 .execute(
                     "INSERT INTO ci_check (
@@ -497,7 +514,8 @@ pub async fn ingest_batch(
                 .await?;
         }
         BatchReport::TestSuites { run_id, items } => {
-            let items = batch_items_json(items);
+            let items =
+                dedup_batch_items_json(items, |item| (&item.framework, &item.path, &item.name));
             client
                 .execute(
                     "INSERT INTO test_suite (
@@ -525,7 +543,7 @@ pub async fn ingest_batch(
                 .await?;
         }
         BatchReport::CoverageFiles { run_id, items } => {
-            let items = batch_items_json(items);
+            let items = dedup_batch_items_json(items, |item| &item.path);
             client
                 .execute(
                     "INSERT INTO coverage_file (
@@ -553,7 +571,7 @@ pub async fn ingest_batch(
                 .await?;
         }
         BatchReport::QualityFiles { scan_id, items } => {
-            let items = batch_items_json(items);
+            let items = dedup_batch_items_json(items, |item| &item.path);
             client
                 .execute(
                     "INSERT INTO quality_file_metric (
@@ -602,7 +620,7 @@ pub async fn ingest_batch(
                 .await?;
         }
         BatchReport::QualityFunctions { scan_id, items } => {
-            let items = batch_items_json(items);
+            let items = dedup_batch_items_json(items, |item| &item.metric_key);
             client
                 .execute(
                     "INSERT INTO quality_function_metric (
@@ -635,7 +653,7 @@ pub async fn ingest_batch(
                 .await?;
         }
         BatchReport::QualitySources { scan_id, items } => {
-            let items = batch_items_json(items);
+            let items = dedup_batch_items_json(items, |item| &item.path);
             client
                 .execute(
                     "WITH scan AS (
@@ -675,7 +693,7 @@ pub async fn ingest_batch(
                 .await?;
         }
         BatchReport::QualityFindings { scan_id, items } => {
-            let items = batch_items_json(items);
+            let items = dedup_batch_items_json(items, |item| &item.fingerprint);
             client
                 .execute(
                     "INSERT INTO quality_finding (
@@ -719,4 +737,83 @@ pub async fn ingest_batch(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dedup_batch_items_keeps_last_item_per_key_in_order() {
+        let items = vec![
+            QualityFinding {
+                fingerprint: "dup".into(),
+                path: "src/a.ts".into(),
+                start_line: Some(10),
+                end_line: Some(10),
+                start_byte: Some(100),
+                end_byte: Some(120),
+                tool: "qlty".into(),
+                driver: "structure".into(),
+                rule_key: "boolean-logic".into(),
+                message: "first".into(),
+                level: "medium".into(),
+                language: "typescript".into(),
+                category: "structure".into(),
+                effort_minutes: Some(5),
+                value: None,
+                value_delta: None,
+                other_locations: empty_array(),
+                properties: empty_object(),
+            },
+            QualityFinding {
+                fingerprint: "unique".into(),
+                path: "src/b.ts".into(),
+                start_line: Some(20),
+                end_line: Some(20),
+                start_byte: Some(200),
+                end_byte: Some(220),
+                tool: "qlty".into(),
+                driver: "structure".into(),
+                rule_key: "boolean-logic".into(),
+                message: "only".into(),
+                level: "medium".into(),
+                language: "typescript".into(),
+                category: "structure".into(),
+                effort_minutes: Some(5),
+                value: None,
+                value_delta: None,
+                other_locations: empty_array(),
+                properties: empty_object(),
+            },
+            QualityFinding {
+                fingerprint: "dup".into(),
+                path: "src/a.ts".into(),
+                start_line: Some(10),
+                end_line: Some(10),
+                start_byte: Some(130),
+                end_byte: Some(150),
+                tool: "qlty".into(),
+                driver: "structure".into(),
+                rule_key: "boolean-logic".into(),
+                message: "second".into(),
+                level: "medium".into(),
+                language: "typescript".into(),
+                category: "structure".into(),
+                effort_minutes: Some(5),
+                value: None,
+                value_delta: None,
+                other_locations: empty_array(),
+                properties: empty_object(),
+            },
+        ];
+
+        let value = dedup_batch_items_json(&items, |item| &item.fingerprint);
+        let array = value.as_array().expect("serialized JSON array");
+        assert_eq!(array.len(), 2);
+        assert_eq!(array[0]["fingerprint"], "unique");
+        assert_eq!(array[1]["fingerprint"], "dup");
+        assert_eq!(array[1]["message"], "second");
+        assert_eq!(array[1]["start_byte"], 130);
+    }
 }
