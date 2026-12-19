@@ -11,7 +11,7 @@ variable "cognito_user_pool_name" {
 }
 
 variable "cognito_clients" {
-  description = "Map of app keys to Cognito client display names (empty falls back to <prefix>-canonry-app plus svap-app)"
+  description = "Map of app keys to Cognito client display names (empty falls back to svap-app)"
   type        = map(string)
   default     = {}
 }

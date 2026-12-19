@@ -37,12 +37,7 @@ module "cognito" {
   domain_name           = local.auth_domain
   domain_zone_id        = var.route53_zone_id
   clients = length(var.cognito_clients) > 0 ? var.cognito_clients : {
-    svap    = "svap-app"
-    canonry = "${local.prefix}-canonry-app"
-  }
-  # Canonry's AWS Sync signs in on the managed login pages; port 5000 is its dev server.
-  client_callback_urls = {
-    canonry = ["https://the-canonry.com/", "https://www.the-canonry.com/", "http://localhost:5000/"]
+    svap = "svap-app"
   }
   # The trigger lives in ahara-auth.
   pre_auth_lambda_arn = nonsensitive(data.aws_ssm_parameter.ahara_auth_pool_trigger.value)
