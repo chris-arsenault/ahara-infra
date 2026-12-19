@@ -82,6 +82,7 @@ resource "aws_cognito_user_pool_client" "alb" {
   user_pool_id = module.cognito.user_pool_id
 
   generate_secret                      = true
+  explicit_auth_flows                  = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_AUTH"]
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes                 = ["openid", "email", "profile"]
   allowed_oauth_flows_user_pool_client = true
@@ -103,6 +104,7 @@ resource "aws_cognito_user_pool_client" "grafana" {
   user_pool_id = module.cognito.user_pool_id
 
   generate_secret                      = true
+  explicit_auth_flows                  = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_AUTH"]
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes                 = ["openid", "email", "profile"]
   allowed_oauth_flows_user_pool_client = true
