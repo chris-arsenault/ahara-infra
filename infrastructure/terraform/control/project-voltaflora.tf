@@ -12,9 +12,13 @@ module "project_voltaflora" {
   prefix           = "voltaflora"
   state_key_prefix = "projects/voltaflora"
 
-  module_bundles = ["website"]
+  module_bundles = ["website", "alb-api", "cognito-app"]
 
   policy_modules = [
     "terraform-state",
+    "db-migrate",
+    "ssm-write",
   ]
+
+  ssm_additional_parameter_paths = ["ahara/auth-trigger/clients/voltaflora"]
 }
