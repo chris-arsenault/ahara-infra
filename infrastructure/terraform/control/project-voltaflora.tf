@@ -12,7 +12,7 @@ module "project_voltaflora" {
   prefix           = "voltaflora"
   state_key_prefix = "projects/voltaflora"
 
-  module_bundles = ["website", "alb-api", "cognito-app"]
+  module_bundles = ["website", "alb-api", "edge", "cognito-app"]
 
   policy_modules = [
     "terraform-state",
