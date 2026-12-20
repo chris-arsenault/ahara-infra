@@ -114,6 +114,25 @@ resource "aws_acm_certificate_validation" "domain" {
   validation_record_fqdns = [for record in aws_route53_record.cert_validation : record.fqdn]
 }
 
+resource "terraform_data" "clear_stale_domain_cname" {
+  triggers_replace = {
+    pool_id       = aws_cognito_user_pool.pool.id
+    domain_name   = var.domain_name
+    zone_id       = var.domain_zone_id
+    script_sha256 = filesha256("${path.module}/clear-stale-domain-cname.sh")
+  }
+
+  provisioner "local-exec" {
+    command = "bash \"$CLEAR_CNAME_SCRIPT\" \"$COGNITO_POOL_ID\" \"$COGNITO_DOMAIN\" \"$ROUTE53_ZONE_ID\""
+    environment = {
+      CLEAR_CNAME_SCRIPT = "${path.module}/clear-stale-domain-cname.sh"
+      COGNITO_POOL_ID    = self.triggers_replace.pool_id
+      COGNITO_DOMAIN     = self.triggers_replace.domain_name
+      ROUTE53_ZONE_ID    = self.triggers_replace.zone_id
+    }
+  }
+}
+
 resource "aws_cognito_user_pool_domain" "domain" {
   domain                = var.domain_name
   user_pool_id          = aws_cognito_user_pool.pool.id
@@ -122,15 +141,17 @@ resource "aws_cognito_user_pool_domain" "domain" {
 
   depends_on = [
     aws_acm_certificate_validation.domain,
+    terraform_data.clear_stale_domain_cname,
   ]
 }
 
 resource "aws_route53_record" "domain" {
-  zone_id = var.domain_zone_id
-  name    = var.domain_name
-  type    = "CNAME"
-  ttl     = 300
-  records = [aws_cognito_user_pool_domain.domain.cloudfront_distribution]
+  zone_id         = var.domain_zone_id
+  name            = var.domain_name
+  type            = "CNAME"
+  ttl             = 300
+  records         = [aws_cognito_user_pool_domain.domain.cloudfront_distribution]
+  allow_overwrite = true
 }
 
 resource "aws_cognito_user_pool_client" "clients" {
