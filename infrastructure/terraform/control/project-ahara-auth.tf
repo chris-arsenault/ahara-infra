@@ -74,10 +74,11 @@ resource "aws_iam_role_policy" "ahara_auth_lambda_edge" {
   })
 }
 
-# Chat-agent sign-in on the shared pool: ahara-auth owns the shared CIMD
-# policy (through the awscc provider, which calls Cloud Control) and one
-# resource server per product, which binds the product URL into the token's
-# aud. These actions cannot change the pool's settings, triggers or MFA.
+# Chat-agent sign-in and federated identity providers on the shared pool:
+# ahara-auth owns the shared CIMD policy (through the awscc provider, which
+# calls Cloud Control), one resource server per product (binding the product
+# URL into aud), and social/OIDC identity providers (Google, GitHub). These
+# actions cannot change the pool's settings, triggers or MFA.
 resource "aws_iam_role_policy" "ahara_auth_agent_sign_in" {
   name = "ahara-auth-agent-sign-in"
   role = module.project_ahara_auth.role_name
@@ -100,6 +101,16 @@ resource "aws_iam_role_policy" "ahara_auth_agent_sign_in" {
           "cognito-idp:UpdateResourceServer",
           "cognito-idp:DeleteResourceServer",
           "cognito-idp:ListResourceServers",
+          "cognito-idp:CreateIdentityProvider",
+          "cognito-idp:DescribeIdentityProvider",
+          "cognito-idp:UpdateIdentityProvider",
+          "cognito-idp:DeleteIdentityProvider",
+          "cognito-idp:ListIdentityProviders",
+          "cognito-idp:CreateManagedLoginBranding",
+          "cognito-idp:DescribeManagedLoginBranding",
+          "cognito-idp:DescribeManagedLoginBrandingByClient",
+          "cognito-idp:UpdateManagedLoginBranding",
+          "cognito-idp:DeleteManagedLoginBranding",
         ]
         Resource = "arn:aws:cognito-idp:us-east-1:${local.account_id}:userpool/*"
       },

@@ -48,4 +48,18 @@ data "aws_iam_policy_document" "this" {
     ]
     resources = ["*"]
   }
+
+  # Cognito creates a service-linked role when sending emails through SES (DEVELOPER mode).
+  statement {
+    sid       = "CreateCognitoEmailServiceLinkedRole"
+    effect    = "Allow"
+    actions   = ["iam:CreateServiceLinkedRole"]
+    resources = ["arn:aws:iam::${var.account_id}:role/aws-service-role/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:AWSServiceName"
+      values   = ["email.cognito-idp.amazonaws.com", "cognito-idp.amazonaws.com"]
+    }
+  }
 }
