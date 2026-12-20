@@ -11,31 +11,14 @@ data "aws_ssm_parameter" "ahara_auth_pool_trigger" {
   name = "/ahara-auth/pool-trigger/arn"
 }
 
-# Hosted-login clients, for their managed login brandings. Read through the
-# published pool ID, not the module output, so the list is known at plan time
-# while the pool itself has changes. A client created by another repository
-# gets its branding on the next apply here.
-data "aws_ssm_parameter" "user_pool_id" {
-  name = "/ahara/cognito/user-pool-id"
-}
-
-data "aws_cognito_user_pool_clients" "all" {
-  user_pool_id = nonsensitive(data.aws_ssm_parameter.user_pool_id.value)
-}
-
-data "aws_cognito_user_pool_client" "each" {
-  for_each     = toset(data.aws_cognito_user_pool_clients.all.client_ids)
-  user_pool_id = nonsensitive(data.aws_ssm_parameter.user_pool_id.value)
-  client_id    = each.value
-}
-
 module "cognito" {
   source = "./modules/cognito"
 
-  user_pool_name        = coalesce(var.cognito_user_pool_name, "${local.prefix}-users")
-  existing_user_pool_id = nonsensitive(data.aws_ssm_parameter.user_pool_id.value)
-  domain_name           = local.auth_domain
-  domain_zone_id        = var.route53_zone_id
+  user_pool_name     = coalesce(var.cognito_user_pool_name, "${local.prefix}-users")
+  ses_source_arn     = "arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:identity/${var.domain_name}"
+  from_email_address = "Ahara <auth@${var.domain_name}>"
+  domain_name        = local.auth_domain
+  domain_zone_id     = var.route53_zone_id
   clients = length(var.cognito_clients) > 0 ? var.cognito_clients : {
     svap = "svap-app"
   }
@@ -43,13 +26,9 @@ module "cognito" {
   pre_auth_lambda_arn = nonsensitive(data.aws_ssm_parameter.ahara_auth_pool_trigger.value)
   # V2 events let the trigger add the ahara_apps access-token claim.
   pre_token_version = "V2_0"
-  # Managed login: needed for chat-agent sign-in (CIMD). Every hosted-login
-  # client has a branding first (managed-login.tf).
+  # Managed login: needed for chat-agent sign-in (CIMD) and passkeys.
+  # Each repo owns the managed login branding for its own hosted-login clients.
   managed_login_version = 2
-  hosted_login_client_ids = toset([
-    for id, client in data.aws_cognito_user_pool_client.each : id
-    if contains(coalesce(client.allowed_oauth_flows, []), "code")
-  ])
 
   # Cognito CreateUserPoolDomain verifies that the PARENT domain
   # (services.ahara.io) has an A record before it succeeds. That record
@@ -117,4 +96,16 @@ resource "aws_cognito_user_pool_client" "grafana" {
   logout_urls = [
     "https://dashboards.${local.services_domain}/login"
   ]
+}
+
+resource "aws_cognito_managed_login_branding" "alb" {
+  user_pool_id                = module.cognito.user_pool_id
+  client_id                   = aws_cognito_user_pool_client.alb.id
+  use_cognito_provided_values = true
+}
+
+resource "aws_cognito_managed_login_branding" "grafana" {
+  user_pool_id                = module.cognito.user_pool_id
+  client_id                   = aws_cognito_user_pool_client.grafana.id
+  use_cognito_provided_values = true
 }

@@ -3,8 +3,13 @@ variable "user_pool_name" {
   type        = string
 }
 
-variable "existing_user_pool_id" {
-  description = "Published ID of the shared pool, used to configure WebAuthn MFA before updating its sign-in policy."
+variable "ses_source_arn" {
+  description = "Verified SES domain or email identity ARN used by Cognito to send verification and recovery emails."
+  type        = string
+}
+
+variable "from_email_address" {
+  description = "Sender address (e.g. Ahara <auth@ahara.io>) for Cognito SES emails."
   type        = string
 }
 
@@ -33,12 +38,6 @@ variable "managed_login_version" {
   description = "Hosted sign-in pages on the domain: 1 is the classic hosted UI, 2 is managed login. CIMD (chat-agent sign-in) works only with 2, and under 2 a client without a managed login branding gets no sign-in page."
   type        = number
   default     = 1
-}
-
-variable "hosted_login_client_ids" {
-  description = "IDs of the clients that use the hosted code flow; each gets a managed login branding before the domain switches to managed login."
-  type        = set(string)
-  default     = []
 }
 
 variable "pre_token_version" {

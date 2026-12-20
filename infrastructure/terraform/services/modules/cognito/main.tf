@@ -8,10 +8,11 @@ locals {
 }
 
 resource "aws_cognito_user_pool" "pool" {
-  name = var.user_pool_name
+  name           = var.user_pool_name
+  user_pool_tier = "ESSENTIALS"
 
   auto_verified_attributes = ["email"]
-  alias_attributes         = ["email"]
+  username_attributes      = ["email"]
   # Accounts with TOTP enabled are challenged on every sign-in; the ahara-auth
   # pool trigger refuses tokens to accounts with internal access until they
   # enroll.
@@ -25,8 +26,19 @@ resource "aws_cognito_user_pool" "pool" {
     require_uppercase = true
   }
 
+  email_configuration {
+    email_sending_account = "DEVELOPER"
+    source_arn            = var.ses_source_arn
+    from_email_address    = var.from_email_address
+  }
+
   sign_in_policy {
     allowed_first_auth_factors = ["PASSWORD", "WEB_AUTHN"]
+  }
+
+  web_authn_configuration {
+    relying_party_id  = var.domain_name
+    user_verification = "required"
   }
 
   dynamic "lambda_config" {
@@ -54,14 +66,11 @@ resource "aws_cognito_user_pool" "pool" {
     # supports FactorConfiguration (hashicorp/terraform-provider-aws#47598).
     ignore_changes = [web_authn_configuration]
   }
-
-  # Cognito requires the WebAuthn factor configuration before the sign-in policy update.
-  depends_on = [terraform_data.passkey_mfa]
 }
 
 resource "terraform_data" "passkey_mfa" {
   triggers_replace = {
-    pool_id          = var.existing_user_pool_id
+    pool_id          = aws_cognito_user_pool.pool.id
     relying_party_id = var.domain_name
     script_sha256    = filesha256("${path.module}/set-passkey-mfa.sh")
   }
@@ -113,8 +122,6 @@ resource "aws_cognito_user_pool_domain" "domain" {
 
   depends_on = [
     aws_acm_certificate_validation.domain,
-    # Under managed login an unbranded hosted-login client has no sign-in page.
-    aws_cognito_managed_login_branding.hosted,
   ]
 }
 
