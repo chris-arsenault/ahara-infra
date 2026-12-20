@@ -10,12 +10,6 @@ variable "cognito_user_pool_name" {
   default     = null
 }
 
-variable "cognito_clients" {
-  description = "Map of app keys to Cognito client display names (empty falls back to svap-app)"
-  type        = map(string)
-  default     = {}
-}
-
 variable "seed_user_email" {
   description = "Email for the seed admin user"
   type        = string

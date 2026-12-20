@@ -3,11 +3,6 @@ output "cognito_user_pool_id" {
   value       = module.cognito.user_pool_id
 }
 
-output "cognito_client_ids" {
-  description = "Map of app keys to Cognito client IDs"
-  value       = module.cognito.client_ids
-}
-
 output "cognito_chris_password" {
   description = "Initial password for seed admin user"
   value       = random_password.cognito_chris.result

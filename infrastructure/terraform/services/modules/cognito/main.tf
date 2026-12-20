@@ -1,12 +1,3 @@
-locals {
-  default_auth_flows = [
-    "ALLOW_USER_PASSWORD_AUTH",
-    "ALLOW_REFRESH_TOKEN_AUTH",
-    "ALLOW_USER_SRP_AUTH",
-    "ALLOW_USER_AUTH",
-  ]
-}
-
 resource "aws_cognito_user_pool" "pool" {
   name           = var.user_pool_name
   user_pool_tier = "ESSENTIALS"
@@ -152,22 +143,4 @@ resource "aws_route53_record" "domain" {
   ttl             = 300
   records         = [aws_cognito_user_pool_domain.domain.cloudfront_distribution]
   allow_overwrite = true
-}
-
-resource "aws_cognito_user_pool_client" "clients" {
-  for_each     = var.clients
-  name         = each.value
-  user_pool_id = aws_cognito_user_pool.pool.id
-
-  generate_secret     = false
-  explicit_auth_flows = local.default_auth_flows
-
-  supported_identity_providers = ["COGNITO"]
-
-  # Clients with callback URLs sign in on the managed login pages (code + PKCE).
-  allowed_oauth_flows_user_pool_client = contains(keys(var.client_callback_urls), each.key)
-  allowed_oauth_flows                  = contains(keys(var.client_callback_urls), each.key) ? ["code"] : null
-  allowed_oauth_scopes                 = contains(keys(var.client_callback_urls), each.key) ? ["openid", "email", "profile"] : null
-  callback_urls                        = lookup(var.client_callback_urls, each.key, null)
-  logout_urls                          = lookup(var.client_callback_urls, each.key, null)
 }

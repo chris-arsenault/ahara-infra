@@ -19,6 +19,4 @@ module "project_pathiel" {
     "db-migrate",
     "ssm-write",
   ]
-
-  ssm_additional_parameter_paths = ["ahara/auth-trigger/clients/pathiel"]
 }

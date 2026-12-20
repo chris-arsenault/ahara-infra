@@ -8,11 +8,6 @@ output "user_pool_arn" {
   value       = aws_cognito_user_pool.pool.arn
 }
 
-output "client_ids" {
-  description = "Map of client keys to app client IDs"
-  value       = { for key, client in aws_cognito_user_pool_client.clients : key => client.id }
-}
-
 output "domain_name" {
   description = "Cognito custom domain (references the actual user pool domain resource so consumers inherit the implicit dependency)"
   value       = aws_cognito_user_pool_domain.domain.domain

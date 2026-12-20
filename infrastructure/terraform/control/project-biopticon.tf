@@ -20,8 +20,4 @@ module "project_biopticon" {
     "s3-bucket-policy",
     "ssm-write",
   ]
-
-  ssm_additional_parameter_paths = [
-    "ahara/auth-trigger/clients/biopticon-probe-mobile",
-  ]
 }

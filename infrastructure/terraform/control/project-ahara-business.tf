@@ -14,7 +14,6 @@ module "project_ahara_business" {
 
   module_bundles = ["website", "alb-api", "cognito-app", "lambda"]
 
-  ssm_additional_parameter_paths  = ["ahara/auth-trigger/clients/ahara-business-app"]
   additional_ses_identity_domains = ["ahara.io"]
 
   policy_modules = [

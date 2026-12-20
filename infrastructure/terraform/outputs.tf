@@ -12,10 +12,6 @@ output "cognito_user_pool_id" {
   value = module.services.cognito_user_pool_id
 }
 
-output "cognito_client_ids" {
-  value = module.services.cognito_client_ids
-}
-
 output "rum_identity_pool_id" {
   value = module.services.rum_identity_pool_id
 }

@@ -32,15 +32,6 @@ resource "aws_ssm_parameter" "cognito_issuer_url" {
   value = "https://cognito-idp.${data.aws_region.current.region}.amazonaws.com/${module.cognito.user_pool_id}"
 }
 
-# Per-app client IDs
-resource "aws_ssm_parameter" "cognito_client_ids" {
-  for_each = var.cognito_clients
-
-  name  = "${local.ssm_prefix}/cognito/clients/${each.key}"
-  type  = "String"
-  value = module.cognito.client_ids[each.key]
-}
-
 # ALB client (for authenticate-cognito action on dashboard routes)
 resource "aws_ssm_parameter" "alb_cognito_client_id" {
   name  = "${local.ssm_prefix}/cognito/alb-client-id"

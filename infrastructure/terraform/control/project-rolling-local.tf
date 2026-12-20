@@ -19,6 +19,4 @@ module "project_rolling_local" {
     "ssm-write",
     "sqs",
   ]
-
-  ssm_additional_parameter_paths = ["ahara/auth-trigger/clients/rolling-local"]
 }

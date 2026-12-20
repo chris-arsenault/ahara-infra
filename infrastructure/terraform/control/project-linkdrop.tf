@@ -14,8 +14,6 @@ module "project_linkdrop" {
 
   module_bundles = ["website", "alb-api", "edge", "cognito-app", "lambda"]
 
-  ssm_additional_parameter_paths = ["ahara/auth-trigger/clients/linkdrop-app"]
-
   policy_modules = [
     "terraform-state",
     "db-migrate",

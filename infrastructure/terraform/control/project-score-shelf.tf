@@ -14,8 +14,6 @@ module "project_score_shelf" {
 
   module_bundles = ["website", "alb-api", "cognito-app"]
 
-  ssm_additional_parameter_paths = ["ahara/auth-trigger/clients/score-shelf-app"]
-
   policy_modules = [
     "terraform-state",
     "db-migrate",

@@ -19,9 +19,6 @@ module "cognito" {
   from_email_address = "Ahara <auth@${var.domain_name}>"
   domain_name        = local.auth_domain
   domain_zone_id     = var.route53_zone_id
-  clients = length(var.cognito_clients) > 0 ? var.cognito_clients : {
-    svap = "svap-app"
-  }
   # The trigger lives in ahara-auth.
   pre_auth_lambda_arn = nonsensitive(data.aws_ssm_parameter.ahara_auth_pool_trigger.value)
   # V2 events let the trigger add the ahara_apps access-token claim.
