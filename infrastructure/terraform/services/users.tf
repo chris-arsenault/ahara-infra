@@ -21,6 +21,10 @@ resource "aws_cognito_user" "chris" {
     email_verified = "true"
     name           = "chris"
   }
+
+  lifecycle {
+    ignore_changes = [attributes, password]
+  }
 }
 
 # The owner's subject, for products that give the owner an administrator surface
