@@ -91,12 +91,13 @@ resource "aws_wafv2_web_acl" "alb" {
   }
 
   # Label authenticated JSON endpoints that intentionally accept source code
-  # (CI retained source batches, Pathiel widget TSX/JSX and Markdown lessons).
+  # (CI retained source batches, Pathiel widget TSX/JSX and Markdown lessons,
+  # Voltaflora patches and projects as plain text through /mcp and /api/items).
   # These bodies exceed the 8 KiB managed limit and can match body-oriented
   # RFI/LFI/XSS signatures by design. Downstream rules still enforce IP
   # reputation and IP rate limiting, ALB/Lambda enforces auth, and each Lambda
   # enforces typed JSON parsing and body size limits (CI ingest: 900 KB,
-  # Pathiel: 768 KiB within ALB's 1 MiB Lambda invocation cap).
+  # Pathiel and Voltaflora: 768 KiB within ALB's 1 MiB Lambda invocation cap).
   rule {
     name     = "LabelSourceCodePost"
     priority = 2
@@ -238,9 +239,8 @@ resource "aws_wafv2_web_acl" "alb" {
               }
             }
             statement {
-              byte_match_statement {
-                positional_constraint = "EXACTLY"
-                search_string         = "/mcp"
+              regex_match_statement {
+                regex_string = "^/(mcp|api/items(/[^/]+)?)$"
                 field_to_match {
                   uri_path {}
                 }
@@ -251,9 +251,8 @@ resource "aws_wafv2_web_acl" "alb" {
               }
             }
             statement {
-              byte_match_statement {
-                positional_constraint = "EXACTLY"
-                search_string         = "POST"
+              regex_match_statement {
+                regex_string = "^(POST|PUT)$"
                 field_to_match {
                   method {}
                 }
@@ -348,8 +347,9 @@ resource "aws_wafv2_web_acl" "alb" {
     }
   }
 
-  # Re-block the managed size label outside the CI ingest, Sulion MCP, and
-  # Pathiel MCP routes. Sulion enforces 256 KiB; Pathiel enforces 768 KiB (within
+  # Re-block the managed size label outside the CI ingest, Sulion MCP, Pathiel
+  # MCP, and Voltaflora MCP and item save routes. Sulion enforces 256 KiB;
+  # Pathiel and Voltaflora enforce 768 KiB (within
   # ALB's 1 MiB Lambda invocation cap) to support bulk authoring and widgets.
   rule {
     name     = "SizeRestrictions-except-report-ingest"
@@ -503,9 +503,8 @@ resource "aws_wafv2_web_acl" "alb" {
                   }
                 }
                 statement {
-                  byte_match_statement {
-                    positional_constraint = "EXACTLY"
-                    search_string         = "/mcp"
+                  regex_match_statement {
+                    regex_string = "^/(mcp|api/items(/[^/]+)?)$"
                     field_to_match {
                       uri_path {}
                     }
@@ -516,9 +515,8 @@ resource "aws_wafv2_web_acl" "alb" {
                   }
                 }
                 statement {
-                  byte_match_statement {
-                    positional_constraint = "EXACTLY"
-                    search_string         = "POST"
+                  regex_match_statement {
+                    regex_string = "^(POST|PUT)$"
                     field_to_match {
                       method {}
                     }
