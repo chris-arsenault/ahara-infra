@@ -186,6 +186,12 @@ module "cloudwatch-alarms" {
   account_id = var.account_id
 }
 
+module "cloudwatch-logs" {
+  source     = "../policy-library/cloudwatch-logs"
+  prefix     = var.prefix
+  account_id = var.account_id
+}
+
 module "ssm-write" {
   source                     = "../policy-library/ssm-write"
   prefix                     = var.prefix
@@ -293,6 +299,7 @@ locals {
     "s3-bucket-policy"            = module.s3_bucket_policy.policy_json
     "efs"                         = module.efs.policy_json
     "cloudwatch-alarms"           = module.cloudwatch-alarms.policy_json
+    "cloudwatch-logs"             = module.cloudwatch-logs.policy_json
     "ssm-write"                   = module.ssm-write.policy_json
     "secrets-manager"             = module.secrets-manager.policy_json
     "kms-admin"                   = module.kms-admin.policy_json

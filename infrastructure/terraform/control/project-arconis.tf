@@ -23,6 +23,7 @@ module "project_arconis" {
     "cognito-client",
     "dynamodb",
     "pipeline",
+    "cloudwatch-logs",
   ]
 
   ssm_additional_parameter_paths = [
