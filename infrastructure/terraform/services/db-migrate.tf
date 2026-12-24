@@ -25,6 +25,7 @@ variable "migration_projects" {
     "tsonu-music"       = { db_name = "tsonu_music" }
     "score-shelf"       = { db_name = "score_shelf" }
     "vellum-and-vector" = { db_name = "vellum_and_vector", extensions = ["postgis"] }
+    yarnomancy          = { db_name = "yarnomancy" }
     pathiel             = { db_name = "pathiel" }
     voltaflora          = { db_name = "voltaflora" }
   }
