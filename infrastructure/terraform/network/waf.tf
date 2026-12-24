@@ -551,7 +551,7 @@ resource "aws_wafv2_web_acl" "alb" {
                 statement {
                   byte_match_statement {
                     positional_constraint = "EXACTLY"
-                    search_string         = "api.yarnomancer.ahara.io"
+                    search_string         = "api.yarnomancy.ahara.io"
                     field_to_match {
                       single_header { name = "host" }
                     }

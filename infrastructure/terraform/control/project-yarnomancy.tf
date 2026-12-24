@@ -1,4 +1,4 @@
-module "project_yarnomancer" {
+module "project_yarnomancy" {
   source = "./modules/managed-project"
 
   oidc_provider_arn = aws_iam_openid_connect_provider.github.arn
@@ -9,8 +9,8 @@ module "project_yarnomancer" {
   allowed_branches   = ["main"]
   allow_pull_request = true
 
-  prefix           = "yarnomancer"
-  state_key_prefix = "projects/yarnomancer"
+  prefix           = "yarnomancy"
+  state_key_prefix = "projects/yarnomancy"
 
   module_bundles = ["website", "alb-api", "edge"]
 
