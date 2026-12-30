@@ -46,7 +46,7 @@ locals {
       websocket = true
     }
     "sulion.services.ahara.io" = {
-      address   = "192.168.66.3"
+      address   = "10.42.20.145"
       port      = 30080
       auth      = "internal"
       buffering = "off"
