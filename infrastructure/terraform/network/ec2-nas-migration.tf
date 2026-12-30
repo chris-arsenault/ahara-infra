@@ -159,7 +159,8 @@ resource "aws_iam_role_policy" "nas_migration_access" {
         ]
         Resource = [
           "arn:aws:ssm:us-east-1:${data.aws_caller_identity.current.account_id}:parameter/ahara/sulion/*",
-          "arn:aws:ssm:us-east-1:${data.aws_caller_identity.current.account_id}:parameter/ahara/truenas-db/sulion/*",
+          "arn:aws:ssm:us-east-1:${data.aws_caller_identity.current.account_id}:parameter/ahara/truenas-db/*",
+          "arn:aws:ssm:us-east-1:${data.aws_caller_identity.current.account_id}:parameter/ahara/nas-migration/*",
           "arn:aws:ssm:us-east-1:${data.aws_caller_identity.current.account_id}:parameter/ahara/cognito/*"
         ]
       }
