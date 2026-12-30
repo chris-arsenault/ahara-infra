@@ -20,7 +20,7 @@ resource "aws_s3_bucket" "nas_migration_backups" {
 
   tags = {
     Name    = "${local.prefix}-nas-migration-backups"
-    Purpose = "Encrypted age backups for TrueNAS -> EC2 -> NixOS PG 18 migration"
+    Purpose = "Encrypted age backups for TrueNAS to NixOS PG 18 migration"
   }
 }
 
@@ -196,7 +196,7 @@ resource "aws_instance" "nas_migration" {
 
   tags = {
     Name    = "${local.prefix}-nas-migration-pg18"
-    Purpose = "Temporary PG 18 + Sulion control plane during Supermicro NixOS rebuild"
+    Purpose = "Temporary PG 18 and Sulion control plane during Supermicro NixOS rebuild"
   }
 }
 
