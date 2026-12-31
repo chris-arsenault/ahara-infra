@@ -17,7 +17,7 @@ module "ci_ingest" {
   alb = local.alb_ctx
 
   environment = {
-    DB_HOST       = "192.168.66.3"
+    DB_HOST       = "10.42.20.145"
     DB_PORT       = "5432"
     DB_NAME       = var.truenas_db_stacks["ahara-observability"].databases["engineering"].db_name
     DB_SSM_PREFIX = "/ahara/truenas-db/ahara-observability/engineering"
