@@ -55,6 +55,16 @@ resource "aws_sns_topic_policy" "alarms" {
           StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
         }
       },
+      {
+        Sid       = "AllowCloudWatchAlarmsPublish"
+        Effect    = "Allow"
+        Principal = { Service = "cloudwatch.amazonaws.com" }
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.alarms.arn
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
+        }
+      },
     ]
   })
 }
@@ -126,6 +136,35 @@ resource "aws_ce_anomaly_subscription" "ahara" {
       key           = "ANOMALY_TOTAL_IMPACT_ABSOLUTE"
       values        = ["10"]
       match_options = ["GREATER_THAN_OR_EQUAL"]
+    }
+  }
+}
+
+# --- NAS Dead Man's Switch (fires if ahara-nas stops heartbeating >15m) ---
+
+resource "aws_cloudwatch_metric_alarm" "nas_heartbeat_missing" {
+  alarm_name          = "${local.prefix}-nas-heartbeat-missing"
+  alarm_description   = "ahara-nas has not published its 5-minute heartbeat metric for 15 minutes (host power, OS, or WAN outage)."
+  namespace           = "Ahara/NAS"
+  metric_name         = "Heartbeat"
+  statistic           = "Maximum"
+  period              = 300
+  evaluation_periods  = 3
+  threshold           = 1
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "breaching"
+
+  dimensions = {
+    Host = "nas"
+  }
+
+  alarm_actions = [aws_sns_topic.alarms.arn]
+  ok_actions    = [aws_sns_topic.alarms.arn]
+
+  lifecycle {
+    precondition {
+      condition     = var.control_plane_revision != ""
+      error_message = "The NAS Dead Man's Switch alarm requires active deployer cloudwatch-alarms permissions."
     }
   }
 }

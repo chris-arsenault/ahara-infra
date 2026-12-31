@@ -44,6 +44,7 @@ module "ahara_infra_project" {
     "dynamodb",
     "rds",
     "sns",
+    "cloudwatch-alarms",
     "budgets-costexplorer",
     "ssm-write",
     "ec2-security-groups",

@@ -32,3 +32,11 @@ output "rds_endpoint" {
 output "nas_migration_backup_bucket" {
   value = module.network.nas_migration_backup_bucket
 }
+
+output "nas_backups_bucket" {
+  value = module.control.ahara_nas_backups_bucket
+}
+
+output "nas_machine_role_arn" {
+  value = module.control.ahara_nas_machine_role_arn
+}
