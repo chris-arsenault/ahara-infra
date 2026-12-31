@@ -15,6 +15,7 @@ module "project_nas_text_embeddings_inference" {
   module_bundles = []
 
   policy_modules = [
+    "terraform-state",
     "komodo-deploy",
   ]
 }

@@ -1,12 +1,13 @@
 data "aws_iam_policy_document" "this" {
   statement {
-    sid    = "ReadGrafanaDashboardBootstrapFunctionName"
+    sid    = "ReadGrafanaBootstrapParameters"
     effect = "Allow"
     actions = [
       "ssm:GetParameter"
     ]
     resources = [
-      "arn:aws:ssm:*:${var.account_id}:parameter/ahara/observability/grafana-dashboard-deployer/bootstrap-function-name"
+      "arn:aws:ssm:*:${var.account_id}:parameter/ahara/observability/grafana-dashboard-deployer/bootstrap-function-name",
+      "arn:aws:ssm:*:${var.account_id}:parameter/ahara/observability/grafana-cognito-client-id"
     ]
   }
 

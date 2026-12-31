@@ -15,6 +15,7 @@ module "project_nas_falkordb" {
   module_bundles = []
 
   policy_modules = [
+    "terraform-state",
     "komodo-deploy",
   ]
 }

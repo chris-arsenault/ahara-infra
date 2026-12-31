@@ -27,6 +27,57 @@ data "aws_iam_policy_document" "this" {
   }
 
   statement {
+    sid    = "ReadNasK3sDeployCredentials"
+    effect = "Allow"
+    actions = [
+      "ssm:GetParameter",
+      "ssm:GetParameters",
+    ]
+    resources = [
+      "arn:aws:ssm:*:${var.account_id}:parameter/ahara/nas-k3s/*",
+    ]
+  }
+
+  statement {
+    sid    = "StartSsmPortForwardOnReverseProxy"
+    effect = "Allow"
+    actions = [
+      "ssm:StartSession",
+    ]
+    resources = [
+      "arn:aws:ec2:*:${var.account_id}:instance/*",
+    ]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Name"
+      values   = ["ahara-reverse-proxy"]
+    }
+  }
+
+  statement {
+    sid    = "UseSsmPortForwardDocument"
+    effect = "Allow"
+    actions = [
+      "ssm:StartSession",
+    ]
+    resources = [
+      "arn:aws:ssm:*::document/AWS-StartPortForwardingSessionToRemoteHost",
+    ]
+  }
+
+  statement {
+    sid    = "ManageSsmPortForwardSessions"
+    effect = "Allow"
+    actions = [
+      "ssm:TerminateSession",
+      "ssm:ResumeSession",
+    ]
+    resources = [
+      "arn:aws:ssm:*:${var.account_id}:session/*",
+    ]
+  }
+
+  statement {
     sid    = "CreateBoundedTrueNasWorkloadRoles"
     effect = "Allow"
     actions = [

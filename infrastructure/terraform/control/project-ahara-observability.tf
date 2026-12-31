@@ -15,6 +15,7 @@ module "project_ahara_observability" {
   module_bundles = []
 
   policy_modules = [
+    "terraform-state",
     "komodo-deploy",
     "grafana-dashboard-bootstrap",
   ]
