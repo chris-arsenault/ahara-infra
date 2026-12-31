@@ -29,14 +29,6 @@ output "rds_endpoint" {
   value = module.services.rds_endpoint
 }
 
-output "nas_migration_instance_id" {
-  value = module.network.nas_migration_instance_id
-}
-
-output "nas_migration_private_ip" {
-  value = module.network.nas_migration_private_ip
-}
-
 output "nas_migration_backup_bucket" {
   value = module.network.nas_migration_backup_bucket
 }
