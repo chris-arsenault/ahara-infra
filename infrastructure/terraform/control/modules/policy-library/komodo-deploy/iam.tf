@@ -6,7 +6,6 @@ data "aws_iam_policy_document" "this" {
       "lambda:InvokeFunction"
     ]
     resources = [
-      "arn:aws:lambda:*:${var.account_id}:function:ahara-komodo-proxy",
       "arn:aws:lambda:*:${var.account_id}:function:ahara-db-migrate-truenas"
     ]
   }

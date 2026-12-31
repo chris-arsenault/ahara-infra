@@ -13,7 +13,6 @@ rust_artifacts:
     - db-migrate-truenas
     - grafana-dashboard-bootstrap
     - grafana-dashboard-deploy
-    - komodo-proxy
     - og-server
     - ops-dashboard
     - pipeline-status

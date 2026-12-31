@@ -2055,22 +2055,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "komodo-proxy"
-version = "0.1.0"
-dependencies = [
- "aws-config",
- "aws-sdk-ssm",
- "lambda_runtime",
- "reqwest 0.12.28",
- "rustls",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "lambda_http"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

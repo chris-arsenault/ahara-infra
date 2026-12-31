@@ -44,7 +44,7 @@ infrastructure/terraform/
 ├── control/        # IAM, OIDC, deployer roles, policy library
 ├── network/        # VPC, subnets, ALB, NAT, SGs, Route53, VPN routes
 └── services/       # Cognito, RDS, client map, db-migrate, CORS,
-                    # CI-ingest, komodo-proxy, observability, OG server
+                    # CI-ingest, observability, OG server
 backend/            # Rust Lambda workspace
 db/migrations/      # Platform-level migrations
 scripts/deploy.sh   # cargo lambda build + terraform apply
@@ -75,7 +75,7 @@ No circular dependencies. Cross-layer references use direct module outputs
 - `/ahara/rds/*` — endpoint, address, port, master creds, SG id
 - `/ahara/db/<project>/*` — per-project app creds (published by db-migrate Lambda)
 - `/ahara/auth-trigger/clients/*` — client ID → project key map (written by consumers)
-- `/ahara/truenas-db/*`, `/ahara/truenas/*`, `/ahara/komodo/*` — operational params
+- `/ahara/truenas-db/*`, `/ahara/truenas/*`, `/ahara/nas-k3s/*` — operational params
 - `/ahara/machines/*` — Roles Anywhere discovery: trust anchor, profile, and entry role ARNs. All public identifiers. The certificate authority runs on the trust appliance (the `ahara-trust` repository); no key material for it exists in AWS or in Terraform state
 - `/ahara/og-server/*` — OG Lambda artifact location
 
