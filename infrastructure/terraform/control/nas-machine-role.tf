@@ -73,6 +73,9 @@ resource "aws_s3_bucket_public_access_block" "ahara_nas_backups" {
   restrict_public_buckets = true
 }
 
+# Lifecycle expiration rules apply only to daily/ and weekly/ prefixes. They
+# deliberately do NOT apply to restic/ because `restic forget --prune` owns
+# packfile retention and S3 object expiration would corrupt restic snapshots.
 resource "aws_s3_bucket_lifecycle_configuration" "ahara_nas_backups" {
   count = local.ahara_machines_count
 
@@ -135,6 +138,13 @@ data "aws_iam_policy_document" "ahara_nas_machine" {
       "s3:GetObject",
     ]
     resources = ["${aws_s3_bucket.ahara_nas_backups[0].arn}/*"]
+  }
+
+  statement {
+    sid       = "ManageResticBackups"
+    effect    = "Allow"
+    actions   = ["s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.ahara_nas_backups[0].arn}/restic/*"]
   }
 
   statement {

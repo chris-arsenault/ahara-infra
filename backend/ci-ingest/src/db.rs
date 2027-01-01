@@ -4,10 +4,16 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use tokio_postgres::Client;
 
-const MIGRATIONS: &[(&str, &str)] = &[(
-    "001_engineering_quality.sql",
-    include_str!("../migrations/001_engineering_quality.sql"),
-)];
+const MIGRATIONS: &[(&str, &str)] = &[
+    (
+        "001_engineering_quality.sql",
+        include_str!("../migrations/001_engineering_quality.sql"),
+    ),
+    (
+        "002_prune_source_and_indexes.sql",
+        include_str!("../migrations/002_prune_source_and_indexes.sql"),
+    ),
+];
 
 pub async fn init_schema(client: &Client) -> Result<(), tokio_postgres::Error> {
     client
@@ -179,6 +185,7 @@ pub struct QualityFunctionMetric {
     pub lcom4: Option<i32>,
 }
 
+#[allow(dead_code)]
 #[derive(Deserialize, Serialize)]
 pub struct QualitySource {
     pub path: String,
@@ -301,6 +308,9 @@ pub fn validate_report(report: &BuildReport) -> Result<(), &'static str> {
 }
 
 pub fn validate_batch(batch: &BatchReport) -> Result<(), &'static str> {
+    if matches!(batch, BatchReport::QualitySources { .. }) {
+        return Ok(());
+    }
     if batch.parent_id().is_empty() {
         return Err("Missing parent identifier");
     }
@@ -309,16 +319,6 @@ pub fn validate_batch(batch: &BatchReport) -> Result<(), &'static str> {
     }
     if batch.len() > 250 {
         return Err("Batch exceeds 250 items");
-    }
-    if let BatchReport::QualitySources { items, .. } = batch {
-        if items.iter().any(|item| {
-            item.path.is_empty()
-                || item.language.is_empty()
-                || item.content_sha256.is_empty()
-                || item.content.len() > 600_000
-        }) {
-            return Err("Invalid quality source item");
-        }
     }
     Ok(())
 }
@@ -652,46 +652,7 @@ pub async fn ingest_batch(
                 )
                 .await?;
         }
-        BatchReport::QualitySources { scan_id, items } => {
-            let items = dedup_batch_items_json(items, |item| &item.path);
-            client
-                .execute(
-                    "WITH scan AS (
-                       SELECT repo, commit_sha
-                       FROM quality_scan
-                       WHERE scan_id = $1
-                     ), input AS (
-                       SELECT *
-                       FROM jsonb_to_recordset($2) AS item(
-                         path TEXT, language TEXT, content TEXT,
-                         content_sha256 TEXT
-                       )
-                     ), source AS (
-                       INSERT INTO quality_source (
-                         repo, commit_sha, path, language, content,
-                         content_sha256
-                       )
-                       SELECT
-                         scan.repo, scan.commit_sha, input.path,
-                         input.language, input.content,
-                         input.content_sha256
-                       FROM scan CROSS JOIN input
-                       ON CONFLICT (repo, commit_sha, path) DO UPDATE SET
-                         language = EXCLUDED.language,
-                         content = EXCLUDED.content,
-                         content_sha256 = EXCLUDED.content_sha256
-                       RETURNING repo, commit_sha, path
-                     )
-                     INSERT INTO quality_scan_source (
-                       scan_id, repo, commit_sha, path
-                     )
-                     SELECT $1, repo, commit_sha, path
-                     FROM source
-                     ON CONFLICT (scan_id, path) DO NOTHING",
-                    &[scan_id, &items],
-                )
-                .await?;
-        }
+        BatchReport::QualitySources { .. } => {}
         BatchReport::QualityFindings { scan_id, items } => {
             let items = dedup_batch_items_json(items, |item| &item.fingerprint);
             client
@@ -815,5 +776,19 @@ mod tests {
         assert_eq!(array[1]["fingerprint"], "dup");
         assert_eq!(array[1]["message"], "second");
         assert_eq!(array[1]["start_byte"], 130);
+    }
+
+    #[test]
+    fn validate_batch_accepts_quality_sources_as_noop() {
+        let batch = BatchReport::QualitySources {
+            scan_id: String::new(),
+            items: vec![QualitySource {
+                path: String::new(),
+                language: String::new(),
+                content: "x".repeat(700_000),
+                content_sha256: String::new(),
+            }],
+        };
+        assert!(validate_batch(&batch).is_ok());
     }
 }

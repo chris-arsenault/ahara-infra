@@ -266,6 +266,7 @@ async fn test_structured_engineering_report() {
         },
     ];
     for batch in &quality_batches {
+        assert!(db::validate_batch(batch).is_ok());
         db::ingest_batch(&client, batch).await.unwrap();
     }
 
@@ -287,8 +288,6 @@ async fn test_structured_engineering_report() {
         "coverage_file",
         "quality_file_metric",
         "quality_function_metric",
-        "quality_source",
-        "quality_scan_source",
         "quality_finding",
     ] {
         let count: i64 = client
@@ -299,23 +298,45 @@ async fn test_structured_engineering_report() {
         assert_eq!(count, 1, "{table}");
     }
 
-    let source = client
+    for dropped in [
+        "quality_source",
+        "quality_scan_source",
+        "idx_ci_check_run",
+        "idx_test_suite_run",
+        "idx_coverage_file_run",
+    ] {
+        let regclass: Option<String> = client
+            .query_one("SELECT to_regclass($1)::text", &[&dropped])
+            .await
+            .unwrap()
+            .get(0);
+        assert_eq!(regclass, None, "{dropped} should have been dropped");
+    }
+
+    let new_index: Option<String> = client
         .query_one(
-            "SELECT source.repo, source.commit_sha, source.path, source.content
-             FROM quality_source source
-             JOIN quality_scan_source scan_source
-               ON scan_source.repo = source.repo
-              AND scan_source.commit_sha = source.commit_sha
-              AND scan_source.path = source.path
-             WHERE scan_source.scan_id = 'run-500:qlty'",
+            "SELECT to_regclass('idx_quality_scan_repo_branch_completed')::text",
             &[],
         )
         .await
-        .unwrap();
-    assert_eq!(source.get::<_, String>(0), "chris-arsenault/test-repo");
-    assert_eq!(source.get::<_, String>(1), "abc123");
-    assert_eq!(source.get::<_, String>(2), "src/example.rs");
-    assert_eq!(source.get::<_, String>(3), "fn example() {}\n");
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        new_index.as_deref(),
+        Some("idx_quality_scan_repo_branch_completed")
+    );
+
+    let noop_sources = BatchReport::QualitySources {
+        scan_id: "nonexistent-scan".into(),
+        items: vec![QualitySource {
+            path: "src/large.rs".into(),
+            language: "rust".into(),
+            content: "a".repeat(700_000),
+            content_sha256: "sha256:large".into(),
+        }],
+    };
+    assert!(db::validate_batch(&noop_sources).is_ok());
+    db::ingest_batch(&client, &noop_sources).await.unwrap();
 }
 
 #[tokio::test]
